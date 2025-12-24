@@ -19,7 +19,11 @@ namespace WF.Sample.Models
         [DataType(DataType.Text)]
         [Display(Name = "Comment")]
         public string Comment { get; set; }
-        
+
+        [DataType(DataType.Text)]
+        [Display(Name = "Like")]
+        public bool Like { get; set; }
+
         public Guid AuthorId { get; set; }
         
         [DataType(DataType.Text)]
@@ -44,7 +48,7 @@ namespace WF.Sample.Models
         
         //False - if document is not found
         public bool IsCorrect { get; set; } = true;
-        
+       
 
         public DocumentCommandModel[] Commands { get; set; }
 

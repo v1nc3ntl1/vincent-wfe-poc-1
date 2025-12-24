@@ -8,9 +8,16 @@
     <PackageReference Include="WorkflowEngine.NETCore-Migrator" Version="20.0.3" />
   </ItemGroup>
   <ItemGroup>
+    <None Remove="Action\HttpWebhookAction.cs.backup" />
     <None Remove="Scripts\CreateObjects.sql" />
     <EmbeddedResource Include="Scripts\CreateObjects.sql" />
     <None Remove="Scripts\FillData.sql" />
     <EmbeddedResource Include="Scripts\FillData.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Action\" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\WF.Sample.Domain\WF.Sample.Domain.csproj" />
   </ItemGroup>
 </Project>

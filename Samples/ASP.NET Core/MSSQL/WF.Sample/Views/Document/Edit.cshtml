@@ -131,6 +131,12 @@
             @Html.TextBoxFor(model => model.StateName, new { @readonly = "readonly" })
         </div>
     </div>
+    <div class="three fields">
+        <div class="field">
+            @Html.LabelFor(model => model.Like)
+            @Html.CheckBoxFor(model => model.Like)
+        </div>
+    </div>
     <div class="field">
         @Html.LabelFor(model => model.Comment)
         @Html.TextAreaFor(model => model.Comment, 6, 100, new { style = "width:98%" })

@@ -32,6 +32,8 @@ namespace WF.Sample.MsSql
 
         public decimal Sum { get; set; }
 
+        public bool Like { get; set; }
+
         [Required]
         [StringLength(1024)]
         public string State { get; set; }

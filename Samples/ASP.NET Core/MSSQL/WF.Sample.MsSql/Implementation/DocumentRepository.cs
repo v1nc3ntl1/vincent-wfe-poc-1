@@ -98,7 +98,8 @@ namespace WF.Sample.MsSql.Implementation
                 {
                     Id = Guid.NewGuid(),
                     AuthorId = doc.AuthorId,
-                    StateName = doc.StateName
+                    StateName = doc.StateName,
+                    Like = doc.Like
                 };
                 _sampleContext.Documents.Add(target);
             }

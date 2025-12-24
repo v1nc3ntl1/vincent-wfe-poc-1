@@ -19,5 +19,7 @@ namespace WF.Sample.Business.Model
         public string StateName { get; set; }
         public Employee Author { get; set;}
         public Employee Manager { get; set; }
+
+        public bool Like { get; set; }
     }
 }

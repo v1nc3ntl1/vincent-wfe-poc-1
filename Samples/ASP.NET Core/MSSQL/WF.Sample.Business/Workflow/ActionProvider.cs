@@ -1,12 +1,14 @@
+using OptimaJet.Workflow.Core.Model;
+using OptimaJet.Workflow.Core.Runtime;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using OptimaJet.Workflow.Core.Model;
-using OptimaJet.Workflow.Core.Runtime;
 using WF.Sample.Business.DataAccess;
+using WF.Sample.Domain;
 
 namespace WF.Sample.Business.Workflow
 {
@@ -24,17 +26,19 @@ namespace WF.Sample.Business.Workflow
             new Dictionary<string, Func<ProcessInstance, WorkflowRuntime, string, CancellationToken, Task<bool>>>();
 
         private readonly IDataServiceProvider _dataServiceProvider;
-        
+        private readonly Random _random = new Random();
+
         public ActionProvider(IDataServiceProvider dataServiceProvider)
         {
             _dataServiceProvider = dataServiceProvider;
             //Register your actions in _actions and _asyncActions dictionaries
-//            _actions.Add("MyAction", MyAction); //sync
-//            _asyncActions.Add("MyAsyncAction", MyAsyncAction); //async
+            _actions.Add("MyAction", MyAction); //sync
+            _asyncActions.Add("MyAsyncAction", MyAsyncAction); //async
+            _asyncActions.Add("ParamSetAction", ParamSetAction); //async
 
             //Register your conditions in _conditions and _asyncConditions dictionaries
-//            _conditions.Add("MyCondition", MyCondition); //sync
-//            _asyncConditions.Add("MyAsyncCondition", MyAsyncCondition); //async
+            _conditions.Add("MyCondition", MyCondition); //sync
+            _asyncConditions.Add("MyAsyncCondition", MyAsyncCondition); //async
         }
 
         private void MyAction(ProcessInstance processInstance, WorkflowRuntime runtime,
@@ -43,9 +47,94 @@ namespace WF.Sample.Business.Workflow
             //Execute your synchronous code here
         }
 
+        private async Task ParamSetAction(ProcessInstance processInstance, WorkflowRuntime runtime, string actionParameter, CancellationToken token)
+        {
+      
+
+            using (var httpClient = new HttpClient())
+            {
+                try
+                {
+                    string stringParameter = processInstance.GetParameter<string>("RequestorName");
+                    
+                    var document = processInstance.GetParameter<DocumentModel1>("DocumentModel");
+                    // Define the REST API URL
+                    string url = $"https://localhost:7041/ParamSet/name?name={stringParameter}?authorId={document?.AuthorId}";
+
+                    // Define the payload (if needed)
+                    var payload = new
+                    {
+                        ProcessId = processInstance.ProcessId,
+                        Parameter = actionParameter
+                    };
+
+                    // Serialize the payload to JSON
+                    var jsonPayload = System.Text.Json.JsonSerializer.Serialize(payload);
+
+                    // Create the HTTP content
+                    var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
+
+                    // Make the POST request
+                    HttpResponseMessage response = await httpClient.PostAsync(url, content);
+
+                    // Ensure the response is successful
+                    response.EnsureSuccessStatusCode();
+
+                    // Optionally, log or process the response
+                    string responseContent = await response.Content.ReadAsStringAsync();
+                    Console.WriteLine($"API Response: {responseContent}");
+                }
+                catch (Exception ex)
+                {
+                    // Handle exceptions (e.g., log errors)
+                    Console.WriteLine($"Error calling REST API: {ex.Message}");
+                    throw;
+                }
+            }
+        }
+
         private async Task MyAsyncAction(ProcessInstance processInstance, WorkflowRuntime runtime, string actionParameter, CancellationToken token)
         {
-            //Execute your asynchronous code here. You can use await in your code.
+            //Execute your asynchronous code here. You can use await in your code. var random = new Random();
+            var name = "user" + _random.Next(1, 999999);
+
+            using (var httpClient = new HttpClient())
+            {
+                try
+                {
+                    // Define the REST API URL
+                    string url = $"https://localhost:7041/Document/name?name={name}";
+
+                    // Define the payload (if needed)
+                    var payload = new
+                    {
+                        ProcessId = processInstance.ProcessId,
+                        Parameter = actionParameter
+                    };
+
+                    // Serialize the payload to JSON
+                    var jsonPayload = System.Text.Json.JsonSerializer.Serialize(payload);
+
+                    // Create the HTTP content
+                    var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
+
+                    // Make the POST request
+                    HttpResponseMessage response = await httpClient.PostAsync(url, content);
+
+                    // Ensure the response is successful
+                    response.EnsureSuccessStatusCode();
+
+                    // Optionally, log or process the response
+                    string responseContent = await response.Content.ReadAsStringAsync();
+                    Console.WriteLine($"API Response: {responseContent}");
+                }
+                catch (Exception ex)
+                {
+                    // Handle exceptions (e.g., log errors)
+                    Console.WriteLine($"Error calling REST API: {ex.Message}");
+                    throw;
+                }
+            }
         }
 
         private bool MyCondition(ProcessInstance processInstance, WorkflowRuntime runtime, string actionParameter)

@@ -22,7 +22,7 @@ namespace WF.Sample.Controllers
         {
             Stream filestream = null;
             var isPost = Request.Method.Equals("POST", StringComparison.OrdinalIgnoreCase);
-            if (isPost && Request.Form.Files != null && Request.Form.Files.Count > 0)
+            if (isPost && Request.Form !=null && Request.Form.Files != null && Request.Form.Files.Count > 0)
                 filestream = Request.Form.Files[0].OpenReadStream();
 
             var pars = new NameValueCollection();

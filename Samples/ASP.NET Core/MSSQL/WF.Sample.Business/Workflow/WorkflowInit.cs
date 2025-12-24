@@ -85,6 +85,7 @@ namespace WF.Sample.Business.Workflow
                         externalParametersProvider.GetDocument += GetDocument;
 
                         var builder = new WorkflowBuilder<XElement>(provider, new XmlWorkflowParser(), provider).WithDefaultCache();
+
                         _runtime = new WorkflowRuntime();
 
                         _runtime.GetUsersWithIdentitiesAsync += GetUsersWithIdentitiesAsync;
@@ -107,7 +108,9 @@ namespace WF.Sample.Business.Workflow
                             .CodeActionsDebugOn()
                             .RunMigrations()
                             .RunCustomMigration(typeof(Migration2000010CreateObjects).Assembly)
+                            .EnableCodeActions()
                             .AsSingleServer() //.AsMultiServer()
+                            .CodeActionsDebugOn()
                         //    .WithConsoleAllLogger()
                             .Start();
 

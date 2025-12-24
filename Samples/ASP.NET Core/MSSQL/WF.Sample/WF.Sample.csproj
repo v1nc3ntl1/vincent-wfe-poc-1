@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
   </PropertyGroup>
@@ -16,6 +16,7 @@
     <PackageReference Include="WorkflowEngine.NETCore-Core" Version="20.0.3" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\WF.Sample.Domain\WF.Sample.Domain.csproj" />
     <ProjectReference Include="..\WF.Sample.MsSql\WF.Sample.MsSql.csproj" />
   </ItemGroup>
   <ItemGroup>

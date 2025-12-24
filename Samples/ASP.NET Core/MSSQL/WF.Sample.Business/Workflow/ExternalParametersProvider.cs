@@ -22,6 +22,7 @@ namespace WF.Sample.Business.Workflow
             GetParameter.Add(nameof(Document.AuthorId), (name, pr)=> GetDocument(pr).AuthorId);
             GetParameter.Add(nameof(Document.ManagerId), (name, pr)=> GetDocument(pr).ManagerId);
             GetParameter.Add(nameof(Document.StateName), (name, pr)=> GetDocument(pr).StateName);
+            GetParameter.Add(nameof(Document.Like), (name, pr) => GetDocument(pr).Like);
             GetParameter.Add(nameof(Document), (name, pr)=> GetDocument(pr));
         }
         
@@ -52,7 +53,15 @@ namespace WF.Sample.Business.Workflow
 
         public void SetExternalParameter(string parameterName, object parameterValue, ProcessInstance processInstance)
         {
-            SetParameter[parameterName](parameterName, parameterValue, processInstance);
+            if (SetParameter.TryGetValue(parameterName, out var setParamAction))
+            {
+                SetParameter[parameterName](parameterName, parameterValue, processInstance);
+                return;
+            }
+            SetParameter.Add(parameterName, (pName, pValue, pInstance) =>
+            {
+                var obj = new { pName, pValue, pInstance };
+            });
         }
 
         public bool IsGetExternalParameterAsync(string parameterName, string schemeCode, ProcessInstance processInstance)

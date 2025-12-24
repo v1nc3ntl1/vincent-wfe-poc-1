@@ -1,18 +1,20 @@
-﻿using System;
+﻿using AutoMapper;
+using Microsoft.AspNetCore.Mvc;
+using OptimaJet.Workflow.Core.Model;
+using OptimaJet.Workflow.Core.Persistence;
+using OptimaJet.Workflow.Core.Runtime;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using WF.Sample.Business.Model;
-using WF.Sample.Business.Workflow;
-using WF.Sample.Helpers;
-using WF.Sample.Models;
 using System.Threading;
 using System.Threading.Tasks;
-using AutoMapper;
-using Microsoft.AspNetCore.Mvc;
 using WF.Sample.Business.DataAccess;
-using OptimaJet.Workflow.Core.Persistence;
-using OptimaJet.Workflow.Core.Runtime;
+using WF.Sample.Business.Model;
+using WF.Sample.Business.Workflow;
+using WF.Sample.Domain;
+using WF.Sample.Helpers;
+using WF.Sample.Models;
 
 namespace WF.Sample.Controllers
 {
@@ -87,10 +89,10 @@ namespace WF.Sample.Controllers
 
             if(Id.HasValue)
             {
-                var d = _documentRepository.Get(Id.Value);
+                Document d = _documentRepository.Get(Id.Value);
                 if(d != null)
                 {
-                    await CreateWorkflowIfNotExists(Id.Value);
+                    await CreateWorkflowIfNotExists(d, Id.Value);
                     var history = await GetApprovalHistory(Id.Value);
                     
                     model = new DocumentModel()
@@ -108,7 +110,8 @@ namespace WF.Sample.Controllers
                                     Sum = d.Sum,
                                     Commands = await GetCommands(Id.Value),
                                     AvailiableStates = await GetStates(Id.Value),
-                                    HistoryModel = new DocumentHistoryModel{Items = history}
+                                    HistoryModel = new DocumentHistoryModel{Items = history},
+                                    Like = d.Like
                                 };
                 }
                 
@@ -244,7 +247,7 @@ namespace WF.Sample.Controllers
                     IdentityId = currentUser,
                     ImpersonatedIdentityId = currentUser
                 }.AddTemporaryParameter("Comment",document.Comment);
-                
+
                 await WorkflowInit.Runtime.SetStateAsync(setStateParams);
               
                 return;
@@ -281,18 +284,46 @@ namespace WF.Sample.Controllers
             if (command == null)
                 return;
 
+            DocumentModel1 documentModel1 = GetDocumentModel1(document);
+            command.SetParameter("DocumentModel", documentModel1, persist: true);
+            command.SetParameter("Like", document.Like, persist: true);
+
             if (command.Parameters.Count(p => p.ParameterName == "Comment") == 1)
                 command.Parameters.Single(p => p.ParameterName == "Comment").Value = document.Comment ?? string.Empty;
 
             await WorkflowInit.Runtime.ExecuteCommandAsync(command,currentUser,currentUser);
         }
 
-        private async Task CreateWorkflowIfNotExists(Guid id)
+        private DocumentModel1 GetDocumentModel1(DocumentModel document)
+        {
+            var documentModel1 = new DocumentModel1()
+            {
+                Id = document.Id,
+                AuthorId = document.AuthorId,
+                Comment = document.Comment,
+                ManagerId = document.ManagerId,
+                Name = document.Name,
+                Number = document.Number,
+                Sum = document.Sum
+            };
+            return documentModel1;
+        }
+
+        private async Task CreateWorkflowIfNotExists(Document d, Guid id)
         {
             if (await WorkflowInit.Runtime.IsProcessExistsAsync(id))
                 return;
 
-            await WorkflowInit.Runtime.CreateInstanceAsync("SimpleWF", id);
+            var currentUser = CurrentUserSettings.GetCurrentUser(HttpContext).ToString();
+            var tenantId = "tenant1"; 
+            //await WorkflowInit.Runtime.CreateInstanceAsync("SimpleWF", id);
+            var createInstanceParameters = new CreateInstanceParams("SimpleWF", id)
+            {
+                TenantId = tenantId // ✅ built-in tenant support
+            }
+                .AddPersistentParameter("RequestorName", d.Name);
+
+            await WorkflowInit.Runtime.CreateInstanceAsync(createInstanceParameters);
         }
 
         #endregion
