@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>netstandard2.0</TargetFramework>
+	</PropertyGroup>
+	<ItemGroup>
+	  <PackageReference Include="EntityFramework" Version="6.5.1" />
+	  <PackageReference Include="WorkflowEngine.NETCore-Core" Version="20.0.3" />
+	</ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\WF.Sample.Business\WF.Sample.Business.csproj" />
+    <ProjectReference Include="..\WF.Sample.Domain\WF.Sample.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

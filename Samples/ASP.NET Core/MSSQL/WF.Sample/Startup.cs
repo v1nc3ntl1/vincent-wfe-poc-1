@@ -77,6 +77,9 @@ namespace WF.Sample
                 endpoints.MapControllerRoute(
                     name: "default",
                     pattern: "{controller=Document}/{action=Index}/{id?}");
+
+                // Map API controllers
+                endpoints.MapControllers();
             });
 
             Runtime = WorkflowInit.Create(new DataServiceProvider(Container));

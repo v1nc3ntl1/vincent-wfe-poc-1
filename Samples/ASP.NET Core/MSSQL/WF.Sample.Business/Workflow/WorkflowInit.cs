@@ -14,6 +14,7 @@ using OptimaJet.Workflow.Plugins;
 using OptimaJet.Workflow.Plugins.AssignmentsPlugin;
 using WF.Sample.Business.Migrations;
 using WF.Sample.Business.Model;
+using WF.Sample.Business.Plugins;
 
 namespace WF.Sample.Business.Workflow
 {
@@ -44,6 +45,8 @@ namespace WF.Sample.Business.Workflow
                         var filePlugin = new FilePlugin();
                         var approvalPlugin = new ApprovalPlugin();
                         var assignmentPlugin = new AssignmentPlugin();
+                        var auditPlugin = new AuditPlugin<TEnumActions, TEnumActionsAsync, TEnumConditions, TEnumConditionsAsync>(new AuditRepository());
+
                         assignmentPlugin.OnDeadlineToCompleteAsync += CheckDeadlineToCompleteAsync;
                         assignmentPlugin.OnDeadlineToStartAsync += CheckDeadlineToStartAsync;
 
@@ -103,7 +106,7 @@ namespace WF.Sample.Business.Workflow
                             .WithPersistenceProvider(provider)
                             .SwitchAutoUpdateSchemeBeforeGetAvailableCommandsOn()
                             .RegisterAssemblyForCodeActions(Assembly.GetExecutingAssembly())
-                            .WithPlugins(null, basicPlugin, loopPlugin, filePlugin, approvalPlugin, assignmentPlugin)
+                            .WithPlugins(null, basicPlugin, loopPlugin, filePlugin, approvalPlugin, assignmentPlugin, auditPlugin)
                             .WithExternalParametersProvider(externalParametersProvider)
                             .CodeActionsDebugOn()
                             .RunMigrations()
@@ -270,4 +273,28 @@ namespace WF.Sample.Business.Workflow
         public static WorkflowRuntime Runtime => _runtime;
         
     }
-}
+    
+    public enum TEnumActions
+    {
+        Action1,
+        Action2
+    }
+
+    public enum TEnumActionsAsync
+    {
+        AsyncAction1,
+        AsyncAction2
+    }
+
+    public enum TEnumConditions
+    {
+        Condition1,
+        Condition2
+    }
+
+    public enum TEnumConditionsAsync
+    {
+        AsyncCondition1,
+        AsyncCondition2
+    }
+}   
