@@ -6,6 +6,7 @@ using OptimaJet.Workflow.Core.Model;
 using WF.Sample.Business.DataAccess;
 using System.Threading.Tasks;
 using System.Threading;
+using WF.Sample.Business.Model;
 
 
 namespace WF.Sample.Business.Workflow
@@ -24,14 +25,20 @@ namespace WF.Sample.Business.Workflow
 
         private readonly Dictionary<string, RuleFunction> _rules = new Dictionary<string, RuleFunction>();
         private readonly Dictionary<string, RuleFunction> _asyncRules = new Dictionary<string, RuleFunction>();
-
+        private readonly IEmployeeRepository _employeeRepository;
         private readonly IDataServiceProvider _dataServiceProvider;
 
         public RuleProvider(IDataServiceProvider dataServiceProvider)
         {
             _dataServiceProvider = dataServiceProvider;
-            //Register your rules in the _rules Dictionary
-            //_rules.Add("MyRule", new RuleFunction { CheckFunction = MyRuleCheck, GetFunction = MyRuleGet });
+            // Register the "ApprovalRoleCheck" rule
+            _rules.Add("ApprovalRoleCheck", new RuleFunction
+            {
+                CheckFunction = ApprovalRoleCheck,
+                GetFunction = (processInstance, runtime, parameter) => new List<string> { "Approval" } // Example implementation
+            });
+
+            _employeeRepository = _dataServiceProvider.Get<IEmployeeRepository>();
         }
 
         public IEnumerable<string> MyRuleGet(ProcessInstance processInstance, WorkflowRuntime runtime, string parameter)
@@ -103,6 +110,25 @@ namespace WF.Sample.Business.Workflow
         public bool IsGetIdentitiesAsync(string ruleName, string schemeCode)
         {
             return _asyncRules.ContainsKey(ruleName);
+        }
+
+        public bool ApprovalRoleCheck(ProcessInstance processInstance, WorkflowRuntime runtime, string identityId, string parameter)
+        {
+            Guid.TryParse(identityId, out Guid empId);
+
+            if (empId == null)
+                return false;
+
+            var hasRole = _employeeRepository.CheckRole(empId, parameter);
+
+            if (hasRole) return hasRole;
+
+            var allEmployee = _employeeRepository.GetAll();
+            var employee = allEmployee.FirstOrDefault(emp => emp.Id.ToString() == identityId && 
+                emp.EmployeeRoles != null 
+                && emp.EmployeeRoles.Any(er => er.Role.Name == "CEO"));
+
+            return employee != null;
         }
 
         #endregion
