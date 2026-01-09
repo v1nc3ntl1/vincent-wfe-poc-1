@@ -1,6 +1,6 @@
-using System;
 using Autofac;
 using Autofac.Configuration;
+using Autofac.Core;
 using Autofac.Extensions.DependencyInjection;
 using AutoMapper;
 using Microsoft.AspNetCore.Builder;
@@ -8,7 +8,9 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using OptimaJet.Workflow.Core.Runtime;
+using System;
 using WF.Sample.Business.Workflow;
 using WF.Sample.ServiceLocation;
 
@@ -35,6 +37,16 @@ namespace WF.Sample
 
             services.AddControllersWithViews().AddRazorRuntimeCompilation();
 
+            // Add CORS services
+            services.AddCors(options =>
+            {
+                options.AddPolicy("AllowAppA", policy =>
+                    policy.WithOrigins("http://applicationa")
+                    .WithOrigins("http://applicationa/templates")
+                          .AllowAnyMethod()
+                          .AllowAnyHeader());
+            });
+
             // Create the container builder.
             var builder = new ContainerBuilder();
 
@@ -49,7 +61,7 @@ namespace WF.Sample
             builder.RegisterModule(module);
 
             Container = builder.Build();
-
+            
             // Create the IServiceProvider based on the container.
             return new AutofacServiceProvider(Container);
         }
@@ -68,8 +80,20 @@ namespace WF.Sample
             }
 
             app.UseHttpsRedirection();
-            app.UseStaticFiles();
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                OnPrepareResponse = ctx =>
+                {
+                    ctx.Context.Response.Headers["Access-Control-Allow-Origin"] = "http://applicationa";
+                    ctx.Context.Response.Headers["Access-Control-Allow-Headers"] = "*";
+                    ctx.Context.Response.Headers["Access-Control-Allow-Methods"] = "*";
+                }
+            });
+
             app.UseCookiePolicy();
+
+            // Enable CORS
+            app.UseCors("AllowAppA");
 
             app.UseRouting();
             app.UseEndpoints(endpoints =>
