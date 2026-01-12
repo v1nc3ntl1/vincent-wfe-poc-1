@@ -1,5 +1,4 @@
-﻿
-@{
+﻿@{
     ViewBag.Title = "Index";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
@@ -56,21 +55,25 @@
             wfdesigner.destroy();
         }
 
+        console.log("creating  new WorkflowDesigner instance");
         wfdesigner = new WorkflowDesigner({
             name: 'simpledesigner',
             apiurl: '/Designer/API',
             renderTo: 'wfdesigner',
             templatefolder: '/templates/',
             graphwidth: graphwidth,
-            graphheight: graphheight
+            graphheight: graphheight,
+            cacheLoadedFiles: false  // Disable template caching for development
         });
+
+        console.log("WorkflowDesigner instance created:", wfdesigner);
 
         if (data == undefined) {
             var isreadonly = false;
             if (processid != undefined && processid != '')
                 isreadonly = true;
 
-            var p = { schemecode: schemecode, processid: processid, readonly: isreadonly };
+            var p = { schemecode: schemecode, processid: processid, readonly: isreadonly, tenantid: "tenant1" };
             if (wfdesigner.exists(p))
                 wfdesigner.load(p);
             else
@@ -144,4 +147,37 @@
     function OnNew() {
         wfdesigner.create();
     }
+
+    // MODE 2: Object mapping schemes to specific allowed actions (from database)
+    // The backend provides the mappings from SchemeActionMapping table
+    // NOTE: Only CUSTOM actions (defined in activity.html) are filtered by scheme code.
+    //       Default WorkflowEngine actions will ALWAYS be shown regardless of the mapping.
+    window.schemeCodes = @Html.Raw(ViewBag.SchemeActionMappings ?? "{}");
+    
+    // Fetch custom actions from ActionProvider dynamically
+    window.customActions = [];
+    fetch('/Designer/GetCustomActions')
+        .then(response => response.json())
+        .then(actions => {
+            window.customActions = actions;
+            console.log("Loaded custom actions from ActionProvider:", window.customActions);
+        })
+        .catch(error => {
+            console.error("Failed to load custom actions:", error);
+            // Fallback to empty array - all actions will be treated as default
+            window.customActions = [];
+        });
+    
+    console.log("Loaded scheme action mappings from database:", window.schemeCodes);
+    
+    // Example of what the structure looks like:
+    // {
+    //     "SimpleWF": ["MyAction", "MyAsyncAction", "ParamSetAction", "CollectCustomFields"],
+    //     "ApprovalWF": ["MyAsyncAction", "CollectCustomFields"],
+    //     "InvoiceWF": ["MyAction", "ParamSetAction"]
+    // }
+    // 
+    // Custom actions filtered by scheme: Loaded dynamically from ActionProvider
+    // Default WorkflowEngine actions: Always visible (not filtered)
+
 </script>

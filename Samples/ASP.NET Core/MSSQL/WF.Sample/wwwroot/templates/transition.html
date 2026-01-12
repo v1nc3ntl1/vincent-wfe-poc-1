@@ -97,6 +97,33 @@
     </el-form-item>
   </div>
 
+  <!-- CUSTOM SECTION START -->
+  <div class="SettingsWithPadding" style="background-color: #fef3c7; padding: 15px; margin-bottom: 15px; border-radius: 4px; border: 2px solid #f59e0b;">
+    <h4 style="margin-top: 0; color: #92400e;">⚡ Custom Transition Settings</h4>
+    <div class="el-form--inline el-form--label-top">
+      <el-form-item label="Transition Type" class="el-form-item" style="flex-grow: 1;">
+        <el-select v-model="FormData.CustomTransitionType" :disabled="readonly" placeholder="Select Type" style="width: 100%;">
+          <el-option label="Standard" value="standard"></el-option>
+          <el-option label="Escalation" value="escalation"></el-option>
+          <el-option label="Rollback" value="rollback"></el-option>
+          <el-option label="Parallel" value="parallel"></el-option>
+        </el-select>
+      </el-form-item>
+      <el-form-item label="Estimated Duration (hours)" class="el-form-item" style="flex-grow: 1;">
+        <el-input-number v-model="FormData.CustomDuration" :disabled="readonly" :min="0" :max="1000" style="width: 100%;"></el-input-number>
+      </el-form-item>
+    </div>
+    <el-form-item label="Condition Description">
+      <el-input v-model="FormData.CustomConditionDescription" :readonly="readonly" type="textarea" :rows="2" 
+                placeholder="Describe when this transition should occur..."></el-input>
+    </el-form-item>
+    <el-form-item size="small">
+      <el-checkbox v-model="FormData.CustomRequiresApproval" :disabled="readonly" label="Requires Approval"></el-checkbox>
+      <el-checkbox v-model="FormData.CustomNotifyUsers" :disabled="readonly" label="Send Notifications"></el-checkbox>
+    </el-form-item>
+  </div>
+  <!-- CUSTOM SECTION END -->
+
 
   <div v-if="FormData.Trigger?.Type === 'Command'" style="margin-bottom: 10px;">
     <h4 class="WorkflowDesignerTitleWithCreate Underline SettingsHeader">
@@ -567,6 +594,31 @@
         if (!condition.Action)
           condition.Action = {};
       });
+      
+      // === LOAD CUSTOM FIELDS FROM ANNOTATIONS ===
+      FormData.CustomTransitionType = '';
+      FormData.CustomDuration = 0;
+      FormData.CustomConditionDescription = '';
+      FormData.CustomRequiresApproval = false;
+      FormData.CustomNotifyUsers = false;
+      
+      if (FormData.Annotations && FormData.Annotations.length > 0) {
+        FormData.Annotations.forEach(function(ann) {
+          if (ann.Name === 'CustomTransitionType') {
+            FormData.CustomTransitionType = ann.JsonValue || '';
+          } else if (ann.Name === 'CustomDuration') {
+            FormData.CustomDuration = parseInt(ann.JsonValue) || 0;
+          } else if (ann.Name === 'CustomConditionDescription') {
+            FormData.CustomConditionDescription = ann.JsonValue || '';
+          } else if (ann.Name === 'CustomRequiresApproval') {
+            FormData.CustomRequiresApproval = ann.JsonValue === 'true';
+          } else if (ann.Name === 'CustomNotifyUsers') {
+            FormData.CustomNotifyUsers = ann.JsonValue === 'true';
+          }
+        });
+      }
+      // === END CUSTOM FIELDS LOAD ===
+      
       FormData.Restrictions = Array.isArray(item.Restrictions) ? WorkflowDesignerCommon.clone(item.Restrictions) : [];
       FormData.Trigger = {...FormData.Trigger, ...WorkflowDesignerCommon.clone(item.Trigger)};
 
@@ -916,6 +968,50 @@
 
     methods.onSave = function () {
       if (this.$refs && this.$refs.form && methods.validate()) {
+        
+        // === SAVE CUSTOM FIELDS AS ANNOTATIONS ===
+        // Remove existing custom annotations
+        FormData.Annotations = FormData.Annotations.filter(function(ann) {
+          return ann.Name !== 'CustomTransitionType' && 
+                 ann.Name !== 'CustomDuration' && 
+                 ann.Name !== 'CustomConditionDescription' &&
+                 ann.Name !== 'CustomRequiresApproval' &&
+                 ann.Name !== 'CustomNotifyUsers';
+        });
+        
+        // Add custom fields as annotations if they have values
+        if (FormData.CustomTransitionType) {
+          FormData.Annotations.push({
+            Name: 'CustomTransitionType',
+            JsonValue: FormData.CustomTransitionType
+          });
+        }
+        if (FormData.CustomDuration !== undefined && FormData.CustomDuration !== null) {
+          FormData.Annotations.push({
+            Name: 'CustomDuration',
+            JsonValue: String(FormData.CustomDuration)
+          });
+        }
+        if (FormData.CustomConditionDescription) {
+          FormData.Annotations.push({
+            Name: 'CustomConditionDescription',
+            JsonValue: FormData.CustomConditionDescription
+          });
+        }
+        if (FormData.CustomRequiresApproval !== undefined) {
+          FormData.Annotations.push({
+            Name: 'CustomRequiresApproval',
+            JsonValue: String(FormData.CustomRequiresApproval)
+          });
+        }
+        if (FormData.CustomNotifyUsers !== undefined) {
+          FormData.Annotations.push({
+            Name: 'CustomNotifyUsers',
+            JsonValue: String(FormData.CustomNotifyUsers)
+          });
+        }
+        // === END CUSTOM FIELDS SAVE ===
+        
         this.$refs.form.validate(function (valid) {
           if (valid) {
             me.onSuccess(FormData);

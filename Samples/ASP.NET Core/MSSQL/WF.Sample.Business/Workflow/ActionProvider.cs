@@ -2,6 +2,7 @@ using OptimaJet.Workflow.Core.Model;
 using OptimaJet.Workflow.Core.Runtime;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text;
@@ -35,6 +36,7 @@ namespace WF.Sample.Business.Workflow
             _actions.Add("MyAction", MyAction); //sync
             _asyncActions.Add("MyAsyncAction", MyAsyncAction); //async
             _asyncActions.Add("ParamSetAction", ParamSetAction); //async
+            _asyncActions.Add("CollectCustomFields", CollectCustomFields); //async
 
             //Register your conditions in _conditions and _asyncConditions dictionaries
             _conditions.Add("MyCondition", MyCondition); //sync
@@ -49,17 +51,16 @@ namespace WF.Sample.Business.Workflow
 
         private async Task ParamSetAction(ProcessInstance processInstance, WorkflowRuntime runtime, string actionParameter, CancellationToken token)
         {
-      
-
             using (var httpClient = new HttpClient())
             {
                 try
                 {
                     string stringParameter = processInstance.GetParameter<string>("RequestorName");
-                    
+                    string tenantParameter = processInstance.GetParameter<string>("TenantId");
+
                     var document = processInstance.GetParameter<DocumentModel1>("DocumentModel");
                     // Define the REST API URL
-                    string url = $"https://localhost:7041/ParamSet/name?name={stringParameter}?authorId={document?.AuthorId}";
+                    string url = $"https://localhost:7041/ParamSet/name?name={stringParameter}1{tenantParameter}?authorId={document?.AuthorId}";
 
                     // Define the payload (if needed)
                     var payload = new
@@ -137,6 +138,46 @@ namespace WF.Sample.Business.Workflow
             }
         }
 
+        private async Task CollectCustomFields(ProcessInstance processInstance, WorkflowRuntime runtime, string actionParameter, CancellationToken token)
+        {
+            var annotation = processInstance.CurrentActivity?.Annotations ?? new List<Annotation>();
+
+            if (!annotation.Any())
+            {
+                return;
+            }
+
+            string exeDir = AppContext.BaseDirectory;
+            exeDir = Path.Combine(exeDir, "Collector");
+
+            var info = new DirectoryInfo(exeDir);
+
+            if (!info.Exists)
+            {
+                info.Create();
+            }
+
+            string filePath = Path.Combine(info.FullName, $"collection_{DateTime.Now:yyyyMMdd}.txt");
+
+            if (!File.Exists(filePath))
+            {
+                File.Create(filePath).Dispose();
+            }
+
+            var record = new
+            {
+                ProcessId = processInstance.ProcessId,
+                ActivityName = processInstance.CurrentActivity.Name,
+                Annotation = annotation
+            };
+
+            // Serialize the payload to JSON
+            var textToWrite = $"[{DateTime.UtcNow:O}] {System.Text.Json.JsonSerializer.Serialize(record)}";
+
+            File.AppendAllText(filePath, textToWrite + Environment.NewLine);
+        }
+
+
         private bool MyCondition(ProcessInstance processInstance, WorkflowRuntime runtime, string actionParameter)
         {
             //Execute your code here
@@ -148,6 +189,8 @@ namespace WF.Sample.Business.Workflow
             //Execute your asynchronous code here. You can use await in your code.
             return false;
         }
+
+
 
         #region Implementation of IWorkflowActionProvider
 

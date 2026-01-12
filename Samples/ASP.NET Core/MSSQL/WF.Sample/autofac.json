@@ -21,6 +21,14 @@
       ]
     },
     {
+      "type": "WF.Sample.MsSql.Implementation.SchemeActionMappingRepository",
+      "services": [
+        {
+          "type": "WF.Sample.Business.DataAccess.ISchemeActionMappingRepository, WF.Sample.Business"
+        }
+      ]
+    },
+    {
       "type": "WF.Sample.MsSql.Implementation.SettingsProvider",
       "services": [
         {

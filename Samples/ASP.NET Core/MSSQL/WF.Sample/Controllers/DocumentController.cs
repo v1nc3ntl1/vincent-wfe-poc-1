@@ -92,7 +92,8 @@ namespace WF.Sample.Controllers
                 Document d = _documentRepository.Get(Id.Value);
                 if(d != null)
                 {
-                    await CreateWorkflowIfNotExists(d, Id.Value);
+                    var tenantId = "tenant1";
+                    await CreateWorkflowIfNotExists(d, Id.Value, tenantId);
                     var history = await GetApprovalHistory(Id.Value);
                     
                     model = new DocumentModel()
@@ -138,7 +139,7 @@ namespace WF.Sample.Controllers
         }
         
         [HttpPost]
-        public async Task<ActionResult> Edit(Guid? Id, DocumentModel model, string button)
+        public async Task<ActionResult> Edit(Guid? Id, DocumentModel model, string button, string action = "")
         {
          
             if (!ModelState.IsValid)
@@ -167,20 +168,77 @@ namespace WF.Sample.Controllers
                 return View(model);
             }
 
-            if (button == "SaveAndExit")
+            if (button == "SaveAndExit" || button == "SaveAndExitV2")
                 return RedirectToAction("Index");
-            if (button != "Save")
+            if (button != "Save" && button != "SaveV2")
             {
                 await ExecuteCommand(doc.Id, button, model);
             }
-            return RedirectToAction("Edit", new { doc.Id});
-            
+            return string.IsNullOrWhiteSpace(action) ? RedirectToAction("Edit", new { doc.Id }) : RedirectToAction(action, new { doc.Id });
+
+        }
+
+        #region Tenant Test
+
+        public async Task<ActionResult> EditV2(Guid? Id)
+        {
+            DocumentModel model = null;
+
+            if (Id.HasValue)
+            {
+                Document d = _documentRepository.Get(Id.Value);
+                if (d != null)
+                {
+                    var tenantId = "tenant2";
+                    await CreateWorkflowIfNotExists(d, Id.Value, tenantId);
+                    var history = await GetApprovalHistory(Id.Value);
+
+                    model = new DocumentModel()
+                    {
+                        Id = d.Id,
+                        AuthorId = d.AuthorId,
+                        AuthorName = d.Author.Name,
+                        Comment = d.Comment,
+                        ManagerId = d.ManagerId,
+                        ManagerName =
+                                        d.ManagerId.HasValue ? d.Manager.Name : string.Empty,
+                        Name = d.Name,
+                        Number = d.Number,
+                        StateName = d.StateName,
+                        Sum = d.Sum,
+                        Commands = await GetCommands(Id.Value),
+                        AvailiableStates = await GetStates(Id.Value),
+                        HistoryModel = new DocumentHistoryModel { Items = history },
+                        Like = d.Like
+                    };
+                }
+
+            }
+            else
+            {
+                Guid userId = CurrentUserSettings.GetCurrentUser(HttpContext);
+                model = new DocumentModel()
+                {
+                    AuthorId = userId,
+                    AuthorName = _employeeRepository.GetNameById(userId),
+                    StateName = "Vacation request created"
+                };
+            }
+
+            return View(model);
+        }
+
+        [HttpPost]
+        public async Task<ActionResult> EditV2(Guid? Id, DocumentModel model, string button)
+        {
+            return await Edit(Id, model, button, "EditV2");
         }
 
         #endregion
+            #endregion
 
-        #region Delete
-        
+            #region Delete
+
         public async Task<ActionResult> DeleteRows(Guid[] ids)
         {
             if (ids == null || ids.Length == 0)
@@ -309,13 +367,13 @@ namespace WF.Sample.Controllers
             return documentModel1;
         }
 
-        private async Task CreateWorkflowIfNotExists(Document d, Guid id)
+        private async Task CreateWorkflowIfNotExists(Document d, Guid id, string tenantId)
         {
             if (await WorkflowInit.Runtime.IsProcessExistsAsync(id))
                 return;
 
             var currentUser = CurrentUserSettings.GetCurrentUser(HttpContext).ToString();
-            var tenantId = "tenant1"; 
+
             //await WorkflowInit.Runtime.CreateInstanceAsync("SimpleWF", id);
             var createInstanceParameters = new CreateInstanceParams("SimpleWF", id)
             {

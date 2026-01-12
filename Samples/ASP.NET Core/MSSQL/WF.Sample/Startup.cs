@@ -60,8 +60,17 @@ namespace WF.Sample
 
             builder.RegisterModule(module);
 
+            builder.Register(ctx =>
+            {
+                var dataServiceProvider = new DataServiceProvider(Container);
+
+                return new ActionProvider(dataServiceProvider);
+            })
+            .As<IWorkflowActionProvider>()
+            .InstancePerLifetimeScope();
+
             Container = builder.Build();
-            
+
             // Create the IServiceProvider based on the container.
             return new AutofacServiceProvider(Container);
         }

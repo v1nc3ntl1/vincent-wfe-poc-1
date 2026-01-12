@@ -76,5 +76,19 @@ namespace WF.Sample.MsSql.Implementation
             
             return res;
         }
+
+        public List<string> GetSchemeCodesByEmployeeId(Guid employeeId)
+        {
+            // Join TenantEmployee, TenantWorkflowScheme, and WorkflowScheme to get scheme codes
+            var schemeCodes = (from tenantEmployee in _sampleContext.TenantEmployees
+                              join tenantWorkflowScheme in _sampleContext.TenantWorkflowSchemes
+                              on tenantEmployee.TenantId equals tenantWorkflowScheme.TenantId
+                              join workflowScheme in _sampleContext.WorkflowSchemes
+                              on tenantWorkflowScheme.SchemeCode equals workflowScheme.Code
+                              where tenantEmployee.EmployeeId == employeeId
+                              select workflowScheme.Code).ToList();
+
+            return schemeCodes;
+        }
     }
 }

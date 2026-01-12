@@ -30,6 +30,28 @@
     </el-checkbox-group>
   </div>
 
+  <!-- CUSTOM SECTION START -->
+  <div class="SettingsWithPadding" style="background-color: #f0f9ff; padding: 15px; margin-bottom: 15px; border-radius: 4px; border: 2px solid #3b82f6;">
+    <h4 style="margin-top: 0; color: #1e40af;">🎨 Custom Activity Settings</h4>
+    <div class="el-form--inline el-form--label-top">
+      <el-form-item label="Priority Level" class="el-form-item" style="flex-grow: 1;">
+        <el-select v-model="FormData.CustomPriority" :disabled="readonly" placeholder="Select Priority" style="width: 100%;">
+          <el-option label="Low" value="low"></el-option>
+          <el-option label="Medium" value="medium"></el-option>
+          <el-option label="High" value="high"></el-option>
+          <el-option label="Critical" value="critical"></el-option>
+        </el-select>
+      </el-form-item>
+      <el-form-item label="Category" class="el-form-item" style="flex-grow: 1;">
+        <el-input v-model="FormData.CustomCategory" :readonly="readonly" placeholder="e.g., Approval, Processing"></el-input>
+      </el-form-item>
+    </div>
+    <el-form-item label="Custom Notes">
+      <el-input v-model="FormData.CustomNotes" :readonly="readonly" type="textarea" :rows="3" placeholder="Add any custom notes or instructions for this activity..."></el-input>
+    </el-form-item>
+  </div>
+  <!-- CUSTOM SECTION END -->
+
   <div style="margin-bottom: 10px;">
     <h4 class="WorkflowDesignerTitleWithCreate Underline">
       {{ labels.Implementation }}
@@ -478,9 +500,52 @@
 
     methods.UpdateLanguage();
 
+    // Helper function to filter ONLY custom actions based on scheme code
+    // Default WorkflowEngine actions will always be shown
+    // Custom actions are loaded dynamically from window.customActions (set in Index.cshtml)
+    methods.getFilteredActions = function () {
+      var allActions = me.graph.getActionNames();
+      
+      // Get custom actions from window (loaded from ActionProvider via API)
+      var customActions = (typeof window !== 'undefined' && window.customActions) ? window.customActions : [];
+      
+      // Separate default actions from custom actions
+      var defaultActions = allActions.filter(function(action) {
+        return !customActions.includes(action);
+      });
+      
+      var customActionsOnly = allActions.filter(function(action) {
+        return customActions.includes(action);
+      });
+      
+      // Check if window.schemeCodes exists and if current scheme should filter custom actions
+      if (typeof window !== 'undefined' && window.schemeCodes && me.graph.designer && me.graph.designer.schemecode) {
+        var currentScheme = me.graph.designer.schemecode;
+        
+        // If schemeCodes is an object with scheme-specific action lists (Mode 2)
+        if (typeof window.schemeCodes === 'object' && !Array.isArray(window.schemeCodes)) {
+          if (window.schemeCodes[currentScheme]) {
+            // Filter custom actions - only include those specified for this scheme
+            var allowedCustomActions = customActionsOnly.filter(function(action) {
+              return window.schemeCodes[currentScheme].includes(action);
+            });
+            
+            // Return default actions + allowed custom actions
+            return defaultActions.concat(allowedCustomActions).sort();
+          } else {
+            // Scheme not in the mapping table - show only default actions (hide all custom)
+            return defaultActions;
+          }
+        }
+      }
+      
+      // Default: return all actions (default + custom)
+      return allActions;
+    };
+
     VueConfig.watch = {
       actionsStore: function (val) {
-        data.actions = me.graph.getActionNames();
+        data.actions = methods.getFilteredActions();
       },
     }
 
@@ -503,11 +568,29 @@
       FormData.PreExecutionImplementation = Array.isArray(item.PreExecutionImplementation) ? WorkflowDesignerCommon.clone(item.PreExecutionImplementation) : [];
       FormData.Annotations = Array.isArray(item.Annotations) ? WorkflowDesignerCommon.clone(item.Annotations) : [];
 
+      // === LOAD CUSTOM FIELDS FROM ANNOTATIONS ===
+      FormData.CustomPriority = '';
+      FormData.CustomCategory = '';
+      FormData.CustomNotes = '';
+      
+      if (FormData.Annotations && FormData.Annotations.length > 0) {
+        FormData.Annotations.forEach(function(ann) {
+          if (ann.Name === 'CustomPriority') {
+            FormData.CustomPriority = ann.JsonValue || '';
+          } else if (ann.Name === 'CustomCategory') {
+            FormData.CustomCategory = ann.JsonValue || '';
+          } else if (ann.Name === 'CustomNotes') {
+            FormData.CustomNotes = ann.JsonValue || '';
+          }
+        });
+      }
+      // === END CUSTOM FIELDS LOAD ===
+
       me.linkItem = item;
       data.originalItem = WorkflowDesignerCommon.clone(FormData);
       data.prevName = item.Name;
       data.readonly = me.graph.Settings.readonly;
-      data.actions = me.graph.getActionNames();
+      data.actions = methods.getFilteredActions();
       data.itemHasComment = FormData.UserComment != null && FormData.UserComment?.length > 0;
 
       me.graph.data.Activities.forEach(({Name, State}) => {
@@ -777,6 +860,35 @@
             break;
         }
       }
+
+      // === SAVE CUSTOM FIELDS AS ANNOTATIONS ===
+      // Remove existing custom annotations
+      FormData.Annotations = FormData.Annotations.filter(function(ann) {
+        return ann.Name !== 'CustomPriority' && 
+               ann.Name !== 'CustomCategory' && 
+               ann.Name !== 'CustomNotes';
+      });
+      
+      // Add custom fields as annotations if they have values
+      if (FormData.CustomPriority) {
+        FormData.Annotations.push({
+          Name: 'CustomPriority',
+          JsonValue: FormData.CustomPriority
+        });
+      }
+      if (FormData.CustomCategory) {
+        FormData.Annotations.push({
+          Name: 'CustomCategory',
+          JsonValue: FormData.CustomCategory
+        });
+      }
+      if (FormData.CustomNotes) {
+        FormData.Annotations.push({
+          Name: 'CustomNotes',
+          JsonValue: FormData.CustomNotes
+        });
+      }
+      // === END CUSTOM FIELDS SAVE ===
 
       if (this.$refs) {
         WorkflowDesignerCommon.validateForms(this.$refs).then(isValid => {

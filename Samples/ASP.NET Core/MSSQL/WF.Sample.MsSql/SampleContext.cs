@@ -2,8 +2,8 @@ namespace WF.Sample.MsSql
 {
     using Microsoft.EntityFrameworkCore;
     using Microsoft.Extensions.Configuration;
+    using WF.Sample.MsSql.Entities;
 
- 
     public partial class SampleContext : DbContext
     {
         private readonly IConfiguration _config;
@@ -20,6 +20,11 @@ namespace WF.Sample.MsSql
         public virtual DbSet<Head> VHeads { get; set; }
         public virtual DbSet<EmployeeRole> EmployeeRoles { get; set; }
         public virtual DbSet<WorkflowScheme> WorkflowSchemes { get; set; }
+        public virtual DbSet<Tenant> Tenants { get; set; }
+        public virtual DbSet<TenantEmployee> TenantEmployees { get; set; }
+        public virtual DbSet<TenantWorkflowScheme> TenantWorkflowSchemes { get; set; }
+        public virtual DbSet<SchemeActionMapping> SchemeActionMappings { get; set; }
+
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
@@ -66,6 +71,97 @@ namespace WF.Sample.MsSql
              .HasOne(x => x.Role).WithMany(x => x.EmployeeRoles)
          ;
 
+            modelBuilder.Entity<TenantEmployee>(entity =>
+            {
+                entity.ToTable("TenantEmployee");
+
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Id)
+                    .IsRequired();
+
+                entity.Property(e => e.EmployeeId)
+                    .IsRequired();
+
+                entity.Property(e => e.TenantId)
+                    .IsRequired();
+
+                entity.HasOne<Employee>()
+                    .WithMany()
+                    .HasForeignKey(e => e.EmployeeId)
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("FK_WorkflowTenantEmployee_Employee");
+
+                entity.HasOne<Tenant>()
+                    .WithMany()
+                    .HasForeignKey(e => e.TenantId)
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("FK_TenantEmployee_Tenant");
+            });
+
+            modelBuilder.Entity<TenantWorkflowScheme>(entity =>
+            {
+                entity.ToTable("TenantWorkflowScheme");
+
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Id)
+                    .IsRequired();
+
+                entity.Property(e => e.TenantId)
+                    .IsRequired();
+
+                entity.Property(e => e.SchemeCode)
+                    .IsRequired();
+
+                entity.HasOne<Tenant>()
+                    .WithMany()
+                    .HasForeignKey(e => e.TenantId)
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("FK_TenantWorkflowScheme_Tenant");
+
+                entity.HasOne<WorkflowScheme>()
+                    .WithMany()
+                    .HasForeignKey(e => e.SchemeCode)
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("FK_TenantWorkflowScheme_WorkflowScheme");
+            });
+
+            modelBuilder.Entity<SchemeActionMapping>(entity =>
+            {
+                entity.ToTable("SchemeActionMapping");
+
+                entity.HasKey(e => e.Id);
+
+                entity.Property(e => e.Id)
+                    .IsRequired();
+
+                entity.Property(e => e.SchemeCode)
+                    .IsRequired()
+                    .HasMaxLength(256);
+
+                entity.Property(e => e.ActionName)
+                    .IsRequired()
+                    .HasMaxLength(256);
+
+                entity.Property(e => e.IsEnabled)
+                    .IsRequired()
+                    .HasDefaultValue(true);
+
+                entity.Property(e => e.CreatedDate)
+                    .IsRequired()
+                    .HasDefaultValueSql("GETDATE()");
+
+                entity.Property(e => e.ModifiedDate)
+                    .IsRequired(false);
+
+                entity.HasIndex(e => new { e.SchemeCode, e.ActionName })
+                    .IsUnique()
+                    .HasDatabaseName("UK_SchemeActionMapping");
+
+                entity.HasIndex(e => e.SchemeCode)
+                    .HasDatabaseName("IX_SchemeActionMapping_SchemeCode");
+            });
         }
     }
 }
