@@ -48,8 +48,19 @@ namespace WF.Sample.Controllers
                 .Where(kvp => employeeSchemeCodes.Contains(kvp.Key))
                 .ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
             
-            // Serialize to JSON for JavaScript consumption (Mode 2)
-            ViewBag.SchemeActionMappings = JsonSerializer.Serialize(filteredSchemeMappings);
+            // Check if employeeSchemeCodes is not null or empty
+            if (employeeSchemeCodes != null && employeeSchemeCodes.Any())
+            {
+                // Serialize to JSON for JavaScript consumption (Mode2)
+                ViewBag.SchemeActionMappings = JsonSerializer.Serialize(filteredSchemeMappings);
+
+                // Add a flag to indicate that custom notes should be displayed
+                ViewBag.ShowCustomNotes = true;
+            }
+            else
+            {
+                ViewBag.ShowCustomNotes = false;
+            }
             
             return View();
         }

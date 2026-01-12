@@ -1,3 +1,4 @@
+
 <h3>{{ labels.Title }}</h3>
 <el-form ref="form"
          :model="FormData"
@@ -46,10 +47,12 @@
         <el-input v-model="FormData.CustomCategory" :readonly="readonly" placeholder="e.g., Approval, Processing"></el-input>
       </el-form-item>
     </div>
-    <el-form-item label="Custom Notes">
-      <el-input v-model="FormData.CustomNotes" :readonly="readonly" type="textarea" :rows="3" placeholder="Add any custom notes or instructions for this activity..."></el-input>
-    </el-form-item>
-  </div>
+    <div v-if="ShowCustomNotes">
+      <el-form-item label="Custom Notes">
+          <el-input v-model="FormData.CustomNotes" :readonly="readonly" type="textarea" :rows="3" placeholder="Add any custom notes or instructions for this activity..."></el-input>
+      </el-form-item>
+    </div>
+    </div>
   <!-- CUSTOM SECTION END -->
 
   <div style="margin-bottom: 10px;">
@@ -462,473 +465,474 @@
   <el-button @click="onClose">{{ ButtonTextCancel }}</el-button>
 </div>
 <script type="application/javascript">
-  function activity_Data(me) {
-    return {
-      readonly: false,
-      expertMode: false,
-      actions: [],
-      activities: [],
-      states: [],
-      editItem: null,
-      itemHasComment: false,
-      FormData: me.VueConfig.state.FormData || {},
-      actionsStore: me.graph.data.CodeActions,
-      disableAllPersist: false,
-      isIndeterminate: false,
-      persists: [],
-      checkedPersists: [],
-    }
-  }
-
-  function activity_Init(me) {
-    const {VueConfig} = me;
-    const {state: data, methods} = VueConfig;
-    const {activities, states} = data;
-    const {FormData} = data;
-
-    methods.UpdateLanguage = function () {
-      Object.assign(data, {
-        labels: WorkflowDesignerConstants.ActivityFormLabel,
-        ButtonTextSave: WorkflowDesignerConstants.ButtonTextSave,
-        ButtonTextCancel: WorkflowDesignerConstants.ButtonTextCancel,
-        ButtonTextCreate: WorkflowDesignerConstants.ButtonTextCreate,
-        ButtonTextDelete: WorkflowDesignerConstants.ButtonTextDelete,
-        SwitchToDefaultMode: WorkflowDesignerConstants.SwitchToDefaultMode,
-        SwitchToExpertMode: WorkflowDesignerConstants.SwitchToExpertMode
-      });
+    function activity_Data(me) {
+      return {
+        readonly: false,
+        expertMode: false,
+        actions: [],
+        activities: [],
+        states: [],
+        editItem: null,
+        itemHasComment: false,
+        FormData: me.VueConfig.state.FormData || {},
+        actionsStore: me.graph.data.CodeActions,
+        disableAllPersist: false,
+        isIndeterminate: false,
+        persists: [],
+        checkedPersists: [],
+        ShowCustomNotes: window.ShowCustomNotes,
+      }
     }
 
-    methods.UpdateLanguage();
+    function activity_Init(me) {
+      const {VueConfig} = me;
+      const {state: data, methods} = VueConfig;
+      const {activities, states} = data;
+      const {FormData} = data;
 
-    // Helper function to filter ONLY custom actions based on scheme code
-    // Default WorkflowEngine actions will always be shown
-    // Custom actions are loaded dynamically from window.customActions (set in Index.cshtml)
-    methods.getFilteredActions = function () {
-      var allActions = me.graph.getActionNames();
-      
-      // Get custom actions from window (loaded from ActionProvider via API)
-      var customActions = (typeof window !== 'undefined' && window.customActions) ? window.customActions : [];
-      
-      // Separate default actions from custom actions
-      var defaultActions = allActions.filter(function(action) {
-        return !customActions.includes(action);
-      });
-      
-      var customActionsOnly = allActions.filter(function(action) {
-        return customActions.includes(action);
-      });
-      
-      // Check if window.schemeCodes exists and if current scheme should filter custom actions
-      if (typeof window !== 'undefined' && window.schemeCodes && me.graph.designer && me.graph.designer.schemecode) {
-        var currentScheme = me.graph.designer.schemecode;
-        
-        // If schemeCodes is an object with scheme-specific action lists (Mode 2)
-        if (typeof window.schemeCodes === 'object' && !Array.isArray(window.schemeCodes)) {
-          if (window.schemeCodes[currentScheme]) {
-            // Filter custom actions - only include those specified for this scheme
-            var allowedCustomActions = customActionsOnly.filter(function(action) {
-              return window.schemeCodes[currentScheme].includes(action);
-            });
-            
-            // Return default actions + allowed custom actions
-            return defaultActions.concat(allowedCustomActions).sort();
-          } else {
-            // Scheme not in the mapping table - show only default actions (hide all custom)
-            return defaultActions;
+      methods.UpdateLanguage = function () {
+        Object.assign(data, {
+          labels: WorkflowDesignerConstants.ActivityFormLabel,
+          ButtonTextSave: WorkflowDesignerConstants.ButtonTextSave,
+          ButtonTextCancel: WorkflowDesignerConstants.ButtonTextCancel,
+          ButtonTextCreate: WorkflowDesignerConstants.ButtonTextCreate,
+          ButtonTextDelete: WorkflowDesignerConstants.ButtonTextDelete,
+          SwitchToDefaultMode: WorkflowDesignerConstants.SwitchToDefaultMode,
+          SwitchToExpertMode: WorkflowDesignerConstants.SwitchToExpertMode
+        });
+      }
+
+      methods.UpdateLanguage();
+
+      // Helper function to filter ONLY custom actions based on scheme code
+      // Default WorkflowEngine actions will always be shown
+      // Custom actions are loaded dynamically from window.customActions (set in Index.cshtml)
+      methods.getFilteredActions = function () {
+        var allActions = me.graph.getActionNames();
+
+        // Get custom actions from window (loaded from ActionProvider via API)
+        var customActions = (typeof window !== 'undefined' && window.customActions) ? window.customActions : [];
+
+        // Separate default actions from custom actions
+        var defaultActions = allActions.filter(function(action) {
+          return !customActions.includes(action);
+        });
+
+        var customActionsOnly = allActions.filter(function(action) {
+          return customActions.includes(action);
+        });
+
+        // Check if window.schemeCodes exists and if current scheme should filter custom actions
+        if (typeof window !== 'undefined' && window.schemeCodes && me.graph.designer && me.graph.designer.schemecode) {
+          var currentScheme = me.graph.designer.schemecode;
+
+          // If schemeCodes is an object with scheme-specific action lists (Mode 2)
+          if (typeof window.schemeCodes === 'object' && !Array.isArray(window.schemeCodes)) {
+            if (window.schemeCodes[currentScheme]) {
+              // Filter custom actions - only include those specified for this scheme
+              var allowedCustomActions = customActionsOnly.filter(function(action) {
+                return window.schemeCodes[currentScheme].includes(action);
+              });
+
+              // Return default actions + allowed custom actions
+              return defaultActions.concat(allowedCustomActions).sort();
+            } else {
+              // Scheme not in the mapping table - show only default actions (hide all custom)
+              return defaultActions;
+            }
           }
         }
-      }
-      
-      // Default: return all actions (default + custom)
-      return allActions;
-    };
 
-    VueConfig.watch = {
-      actionsStore: function (val) {
+        // Default: return all actions (default + custom)
+        return allActions;
+      };
+
+      VueConfig.watch = {
+        actionsStore: function (val) {
+          data.actions = methods.getFilteredActions();
+        },
+      }
+
+      methods.onUpdate = function (item) {
+        FormData.Name = item.Name;
+        FormData.ExecutionTimeout = item.ExecutionTimeout ? WorkflowDesignerCommon.clone(item.ExecutionTimeout) : {RetryCount: '1'};
+        FormData.IdleTimeout = item.IdleTimeout ? WorkflowDesignerCommon.clone(item.IdleTimeout) : {RetryCount: '1'};
+        // FormData.ExceptionsHandler = item.ExceptionsHandler ? WorkflowDesignerCommon.clone(item.ExceptionsHandler) : {RetryCount:"1", Exceptions:[]};
+        FormData.ExceptionsHandlers = Array.isArray(item.ExceptionsHandlers) ? WorkflowDesignerCommon.clone(item.ExceptionsHandlers) : [];
+        FormData.State = item.State;
+        FormData.IsInitial = item.IsInitial;
+        FormData.IsFinal = item.IsFinal;
+        FormData.IsForSetState = item.IsForSetState;
+        FormData.IsAutoSchemeUpdate = item.IsAutoSchemeUpdate;
+        FormData.DisablePersistState = item.DisablePersistState;
+        FormData.DisablePersistTransitionHistory = item.DisablePersistTransitionHistory;
+        FormData.DisablePersistParameters = item.DisablePersistParameters;
+        FormData.UserComment = item.UserComment;
+        FormData.Implementation = Array.isArray(item.Implementation) ? WorkflowDesignerCommon.clone(item.Implementation) : [];
+        FormData.PreExecutionImplementation = Array.isArray(item.PreExecutionImplementation) ? WorkflowDesignerCommon.clone(item.PreExecutionImplementation) : [];
+        FormData.Annotations = Array.isArray(item.Annotations) ? WorkflowDesignerCommon.clone(item.Annotations) : [];
+
+        // === LOAD CUSTOM FIELDS FROM ANNOTATIONS ===
+        FormData.CustomPriority = '';
+        FormData.CustomCategory = '';
+        FormData.CustomNotes = '';
+
+        if (FormData.Annotations && FormData.Annotations.length > 0) {
+          FormData.Annotations.forEach(function(ann) {
+            if (ann.Name === 'CustomPriority') {
+              FormData.CustomPriority = ann.JsonValue || '';
+            } else if (ann.Name === 'CustomCategory') {
+              FormData.CustomCategory = ann.JsonValue || '';
+            } else if (ann.Name === 'CustomNotes') {
+              FormData.CustomNotes = ann.JsonValue || '';
+            }
+          });
+        }
+        // === END CUSTOM FIELDS LOAD ===
+
+        me.linkItem = item;
+        data.originalItem = WorkflowDesignerCommon.clone(FormData);
+        data.prevName = item.Name;
+        data.readonly = me.graph.Settings.readonly;
         data.actions = methods.getFilteredActions();
-      },
-    }
+        data.itemHasComment = FormData.UserComment != null && FormData.UserComment?.length > 0;
 
-    methods.onUpdate = function (item) {
-      FormData.Name = item.Name;
-      FormData.ExecutionTimeout = item.ExecutionTimeout ? WorkflowDesignerCommon.clone(item.ExecutionTimeout) : {RetryCount: '1'};
-      FormData.IdleTimeout = item.IdleTimeout ? WorkflowDesignerCommon.clone(item.IdleTimeout) : {RetryCount: '1'};
-      // FormData.ExceptionsHandler = item.ExceptionsHandler ? WorkflowDesignerCommon.clone(item.ExceptionsHandler) : {RetryCount:"1", Exceptions:[]};
-      FormData.ExceptionsHandlers = Array.isArray(item.ExceptionsHandlers) ? WorkflowDesignerCommon.clone(item.ExceptionsHandlers) : [];
-      FormData.State = item.State;
-      FormData.IsInitial = item.IsInitial;
-      FormData.IsFinal = item.IsFinal;
-      FormData.IsForSetState = item.IsForSetState;
-      FormData.IsAutoSchemeUpdate = item.IsAutoSchemeUpdate;
-      FormData.DisablePersistState = item.DisablePersistState;
-      FormData.DisablePersistTransitionHistory = item.DisablePersistTransitionHistory;
-      FormData.DisablePersistParameters = item.DisablePersistParameters;
-      FormData.UserComment = item.UserComment;
-      FormData.Implementation = Array.isArray(item.Implementation) ? WorkflowDesignerCommon.clone(item.Implementation) : [];
-      FormData.PreExecutionImplementation = Array.isArray(item.PreExecutionImplementation) ? WorkflowDesignerCommon.clone(item.PreExecutionImplementation) : [];
-      FormData.Annotations = Array.isArray(item.Annotations) ? WorkflowDesignerCommon.clone(item.Annotations) : [];
+        me.graph.data.Activities.forEach(({Name, State}) => {
+          if (item.Name === Name) return;
 
-      // === LOAD CUSTOM FIELDS FROM ANNOTATIONS ===
-      FormData.CustomPriority = '';
-      FormData.CustomCategory = '';
-      FormData.CustomNotes = '';
-      
-      if (FormData.Annotations && FormData.Annotations.length > 0) {
-        FormData.Annotations.forEach(function(ann) {
-          if (ann.Name === 'CustomPriority') {
-            FormData.CustomPriority = ann.JsonValue || '';
-          } else if (ann.Name === 'CustomCategory') {
-            FormData.CustomCategory = ann.JsonValue || '';
-          } else if (ann.Name === 'CustomNotes') {
-            FormData.CustomNotes = ann.JsonValue || '';
-          }
-        });
-      }
-      // === END CUSTOM FIELDS LOAD ===
-
-      me.linkItem = item;
-      data.originalItem = WorkflowDesignerCommon.clone(FormData);
-      data.prevName = item.Name;
-      data.readonly = me.graph.Settings.readonly;
-      data.actions = methods.getFilteredActions();
-      data.itemHasComment = FormData.UserComment != null && FormData.UserComment?.length > 0;
-
-      me.graph.data.Activities.forEach(({Name, State}) => {
-        if (item.Name === Name) return;
-
-        if (!activities.includes(Name)) activities.push(Name);
-        if (State && !states.includes(State)) states.push(State);
-      });
-
-      activities.sort();
-      states.sort();
-
-      data.disableAllPersist = FormData.DisablePersistState && FormData.DisablePersistTransitionHistory && FormData.DisablePersistParameters;
-      data.isIndeterminate = FormData.DisablePersistState || FormData.DisablePersistTransitionHistory || FormData.DisablePersistParameters;
-      data.persists = [
-        data.labels.DisablePersists.DisablePersistState,
-        data.labels.DisablePersists.DisablePersistParameters,
-        data.labels.DisablePersists.DisablePersistTransitionHistory
-      ];
-      if (typeof FormData.DisablePersistState !== 'undefined' && FormData.DisablePersistState) {
-        data.checkedPersists.push(data.labels.DisablePersists.DisablePersistState);
-      }
-      if (typeof FormData.DisablePersistParameters !== 'undefined' && FormData.DisablePersistParameters) {
-        data.checkedPersists.push(data.labels.DisablePersists.DisablePersistParameters);
-      }
-      if (typeof FormData.DisablePersistTransitionHistory !== 'undefined' && FormData.DisablePersistTransitionHistory) {
-        data.checkedPersists.push(data.labels.DisablePersists.DisablePersistTransitionHistory);
-      }
-
-      var objectCorrect = methods.objectCorrect;
-
-      if ((FormData.PreExecutionImplementation?.length > 0)
-        || (FormData.Annotations?.length > 0)
-        || objectCorrect(FormData.ExecutionTimeout.Type)
-        || objectCorrect(FormData.IdleTimeout.Type)
-        || FormData.ExceptionsHandlers?.length > 0
-        || data.disableAllPersist
-        || data.isIndeterminate) {
-        data.expertMode = true;
-      }
-    };
-
-
-    methods.activityNameRules = function () {
-      var res = me.requiredRule();
-
-      var validator = function (rule, value, callback) {
-        var hasEqualNames = me.graph.data.Activities.find(function (a) {
-          return a != me.linkItem && a.Name == value;
+          if (!activities.includes(Name)) activities.push(Name);
+          if (State && !states.includes(State)) states.push(State);
         });
 
-        hasEqualNames ? callback(new Error(rule.message)) : callback();
+        activities.sort();
+        states.sort();
+
+        data.disableAllPersist = FormData.DisablePersistState && FormData.DisablePersistTransitionHistory && FormData.DisablePersistParameters;
+        data.isIndeterminate = FormData.DisablePersistState || FormData.DisablePersistTransitionHistory || FormData.DisablePersistParameters;
+        data.persists = [
+          data.labels.DisablePersists.DisablePersistState,
+          data.labels.DisablePersists.DisablePersistParameters,
+          data.labels.DisablePersists.DisablePersistTransitionHistory
+        ];
+        if (typeof FormData.DisablePersistState !== 'undefined' && FormData.DisablePersistState) {
+          data.checkedPersists.push(data.labels.DisablePersists.DisablePersistState);
+        }
+        if (typeof FormData.DisablePersistParameters !== 'undefined' && FormData.DisablePersistParameters) {
+          data.checkedPersists.push(data.labels.DisablePersists.DisablePersistParameters);
+        }
+        if (typeof FormData.DisablePersistTransitionHistory !== 'undefined' && FormData.DisablePersistTransitionHistory) {
+          data.checkedPersists.push(data.labels.DisablePersists.DisablePersistTransitionHistory);
+        }
+
+        var objectCorrect = methods.objectCorrect;
+
+        if ((FormData.PreExecutionImplementation?.length > 0)
+          || (FormData.Annotations?.length > 0)
+          || objectCorrect(FormData.ExecutionTimeout.Type)
+          || objectCorrect(FormData.IdleTimeout.Type)
+          || FormData.ExceptionsHandlers?.length > 0
+          || data.disableAllPersist
+          || data.isIndeterminate) {
+          data.expertMode = true;
+        }
       };
-      res.push({validator, message: WorkflowDesignerConstants.FieldMustBeUnique});
-      return res;
-    }
 
-    methods.validateField = function (rules, value) {
-      var value = arguments[arguments?.length - 1];
 
-      for (var i = 0; i < arguments?.length - 1; i++) {
-        var error = arguments[i](value);
-        if (error)
-          return error;
+      methods.activityNameRules = function () {
+        var res = me.requiredRule();
+
+        var validator = function (rule, value, callback) {
+          var hasEqualNames = me.graph.data.Activities.find(function (a) {
+            return a != me.linkItem && a.Name == value;
+          });
+
+          hasEqualNames ? callback(new Error(rule.message)) : callback();
+        };
+        res.push({validator, message: WorkflowDesignerConstants.FieldMustBeUnique});
+        return res;
       }
-    };
 
-    methods.notEmpty = function (value) {
-      var isValid = true;
-      if (!methods.objectCorrect(value))
-        isValid = false;
+      methods.validateField = function (rules, value) {
+        var value = arguments[arguments?.length - 1];
 
+        for (var i = 0; i < arguments?.length - 1; i++) {
+          var error = arguments[i](value);
+          if (error)
+            return error;
+        }
+      };
 
-      if (Object.prototype.toString.call(value) === '[object Array]') {
-        if (value?.length < 1)
+      methods.notEmpty = function (value) {
+        var isValid = true;
+        if (!methods.objectCorrect(value))
           isValid = false;
-      }
 
-      if (!isValid)
-        return WorkflowDesignerConstants.FieldIsRequired;
-    }
 
-    methods.nameOnChange = function (value) {
-      if (FormData.State == data.prevName) {
-        FormData.State = value;
-      }
-      data.prevName = value;
-    };
-
-    methods.onInitialChange = function () {
-      FormData.IsFinal = FormData.IsInitial ? false : FormData.IsFinal;
-    };
-
-    methods.onFinalChange = function () {
-      FormData.IsInitial = FormData.IsFinal ? false : FormData.IsInitial;
-    };
-
-    methods.handleCheckAllPersistsChange = function (val) {
-      data.checkedPersists = val ? data.persists : [];
-      data.isIndeterminate = false;
-    };
-
-    methods.handleCheckedPersistsChange = function (value) {
-      let checkedCount = value?.length;
-      data.disableAllPersist = checkedCount === data.persists?.length;
-      data.isIndeterminate = checkedCount > 0 && checkedCount < data.persists?.length;
-    }
-
-    methods.setCurrentItem = function (item) {
-      this.currentItem = item;
-    };
-    methods.querySearch = function (queryString, cb) {
-      if (data.readonly)
-        return cb([]);
-
-      var res = me.graph.getAutoCompleteSuggestions2('actionparameter', this.currentItem.ActionName, queryString);
-      cb(res);
-    };
-
-    methods.validate = function () {
-      var validateFunc = methods.validateField;
-      var notEmptyRule = methods.notEmpty;
-
-      for (var i = 0; i < FormData.Implementation?.length; i++) {
-        var item = FormData.Implementation[i];
-        if (validateFunc(notEmptyRule, item.ActionName)) {
-          return false;
+        if (Object.prototype.toString.call(value) === '[object Array]') {
+          if (value?.length < 1)
+            isValid = false;
         }
+
+        if (!isValid)
+          return WorkflowDesignerConstants.FieldIsRequired;
       }
 
-      for (var i = 0; i < FormData.PreExecutionImplementation?.length; i++) {
-        var item = FormData.PreExecutionImplementation[i];
-        if (validateFunc(notEmptyRule, item.ActionName)) {
-          return false;
+      methods.nameOnChange = function (value) {
+        if (FormData.State == data.prevName) {
+          FormData.State = value;
         }
+        data.prevName = value;
+      };
+
+      methods.onInitialChange = function () {
+        FormData.IsFinal = FormData.IsInitial ? false : FormData.IsFinal;
+      };
+
+      methods.onFinalChange = function () {
+        FormData.IsInitial = FormData.IsFinal ? false : FormData.IsInitial;
+      };
+
+      methods.handleCheckAllPersistsChange = function (val) {
+        data.checkedPersists = val ? data.persists : [];
+        data.isIndeterminate = false;
+      };
+
+      methods.handleCheckedPersistsChange = function (value) {
+        let checkedCount = value?.length;
+        data.disableAllPersist = checkedCount === data.persists?.length;
+        data.isIndeterminate = checkedCount > 0 && checkedCount < data.persists?.length;
       }
 
-      for (var i = 0; i < FormData.Annotations?.length; i++) {
-        var item = FormData.Annotations[i];
-        if (validateFunc(notEmptyRule, item.Name)) {
-          return false;
-        }
-      }
+      methods.setCurrentItem = function (item) {
+        this.currentItem = item;
+      };
+      methods.querySearch = function (queryString, cb) {
+        if (data.readonly)
+          return cb([]);
 
-      if (FormData.ExecutionTimeout.Type) {
-        if (validateFunc(notEmptyRule, FormData.ExecutionTimeout.Timer)) {
-          return false;
-        }
-      }
-      if (FormData.ExecutionTimeout.Timer) {
-        if (validateFunc(notEmptyRule, FormData.ExecutionTimeout.Type)) {
-          return false;
-        }
-      }
+        var res = me.graph.getAutoCompleteSuggestions2('actionparameter', this.currentItem.ActionName, queryString);
+        cb(res);
+      };
 
-      if (FormData.ExecutionTimeout.Type === 'SetActivity' || FormData.ExecutionTimeout.Type === 'SetState') {
-        if (validateFunc(notEmptyRule, FormData.ExecutionTimeout.NameForSet)) {
-          return false;
-        }
-      }
+      methods.validate = function () {
+        var validateFunc = methods.validateField;
+        var notEmptyRule = methods.notEmpty;
 
-      if (FormData.ExecutionTimeout.Type === 'Retry') {
-        if (validateFunc(notEmptyRule, FormData.ExecutionTimeout.RetryCount)) {
-          return false;
-        }
-      }
-
-      if (FormData.IdleTimeout.Type) {
-        if (validateFunc(notEmptyRule, FormData.IdleTimeout.Timer)) {
-          return false;
-        }
-      }
-
-      if (FormData.IdleTimeout.Timer) {
-        if (validateFunc(notEmptyRule, FormData.IdleTimeout.Type)) {
-          return false;
-        }
-      }
-
-      if (typeof FormData.IdleTimeout.Type !== 'undefined') {
-        if (validateFunc(notEmptyRule, FormData.IdleTimeout.NameForSet)) {
-          return false;
-        }
-      }
-
-      for (var i = 0; i < FormData.ExceptionsHandlers?.length; i++) {
-        var item = FormData.ExceptionsHandlers[i];
-        if (validateFunc(notEmptyRule, item.Exceptions) ||
-          validateFunc(notEmptyRule, item.Type)) {
-          return false;
-        }
-        if (item.Type === 'SetActivity' || item.Type === 'SetState') {
-          if (validateFunc(notEmptyRule, item.NameForSet)) {
+        for (var i = 0; i < FormData.Implementation?.length; i++) {
+          var item = FormData.Implementation[i];
+          if (validateFunc(notEmptyRule, item.ActionName)) {
             return false;
           }
         }
 
-        if (item.Type === 'Retry') {
-          if (validateFunc(notEmptyRule, item.RetryCount)) {
+        for (var i = 0; i < FormData.PreExecutionImplementation?.length; i++) {
+          var item = FormData.PreExecutionImplementation[i];
+          if (validateFunc(notEmptyRule, item.ActionName)) {
             return false;
           }
         }
+
+        for (var i = 0; i < FormData.Annotations?.length; i++) {
+          var item = FormData.Annotations[i];
+          if (validateFunc(notEmptyRule, item.Name)) {
+            return false;
+          }
+        }
+
+        if (FormData.ExecutionTimeout.Type) {
+          if (validateFunc(notEmptyRule, FormData.ExecutionTimeout.Timer)) {
+            return false;
+          }
+        }
+        if (FormData.ExecutionTimeout.Timer) {
+          if (validateFunc(notEmptyRule, FormData.ExecutionTimeout.Type)) {
+            return false;
+          }
+        }
+
+        if (FormData.ExecutionTimeout.Type === 'SetActivity' || FormData.ExecutionTimeout.Type === 'SetState') {
+          if (validateFunc(notEmptyRule, FormData.ExecutionTimeout.NameForSet)) {
+            return false;
+          }
+        }
+
+        if (FormData.ExecutionTimeout.Type === 'Retry') {
+          if (validateFunc(notEmptyRule, FormData.ExecutionTimeout.RetryCount)) {
+            return false;
+          }
+        }
+
+        if (FormData.IdleTimeout.Type) {
+          if (validateFunc(notEmptyRule, FormData.IdleTimeout.Timer)) {
+            return false;
+          }
+        }
+
+        if (FormData.IdleTimeout.Timer) {
+          if (validateFunc(notEmptyRule, FormData.IdleTimeout.Type)) {
+            return false;
+          }
+        }
+
+        if (typeof FormData.IdleTimeout.Type !== 'undefined') {
+          if (validateFunc(notEmptyRule, FormData.IdleTimeout.NameForSet)) {
+            return false;
+          }
+        }
+
+        for (var i = 0; i < FormData.ExceptionsHandlers?.length; i++) {
+          var item = FormData.ExceptionsHandlers[i];
+          if (validateFunc(notEmptyRule, item.Exceptions) ||
+            validateFunc(notEmptyRule, item.Type)) {
+            return false;
+          }
+          if (item.Type === 'SetActivity' || item.Type === 'SetState') {
+            if (validateFunc(notEmptyRule, item.NameForSet)) {
+              return false;
+            }
+          }
+
+          if (item.Type === 'Retry') {
+            if (validateFunc(notEmptyRule, item.RetryCount)) {
+              return false;
+            }
+          }
+        }
+
+        return true;
+      };
+
+      methods.showUserComment = function () {
+        data.itemHasComment = true;
       }
 
-      return true;
-    };
+      methods.addRow = function (items) {
+        items.push({});
+      };
 
-    methods.showUserComment = function () {
-      data.itemHasComment = true;
-    }
+      methods.addActionRow = function (items) {
+        items.push({ActionParameter: ''});
+      };
 
-    methods.addRow = function (items) {
-      items.push({});
-    };
+      methods.addAnnotationRow = function (items) {
+        items.push({JsonValue: null});
+      };
 
-    methods.addActionRow = function (items) {
-      items.push({ActionParameter: ''});
-    };
+      methods.removeRow = function (items, index) {
+        items.splice(index, 1);
+      };
 
-    methods.addAnnotationRow = function (items) {
-      items.push({JsonValue: null});
-    };
+      methods.showjson = function (name, item) {
+        data.editItem = item;
+        me.editItem = item;
 
-    methods.removeRow = function (items, index) {
-      items.splice(index, 1);
-    };
+        var onSuccess = function (value) {
+          if (me.editItem) {
+            me.editItem[name] = value;
+            data.editItem = undefined;
+            delete me.editItem;
+          }
+        };
 
-    methods.showjson = function (name, item) {
-      data.editItem = item;
-      me.editItem = item;
-
-      var onSuccess = function (value) {
-        if (me.editItem) {
-          me.editItem[name] = value;
+        var onClose = function (value) {
           data.editItem = undefined;
-          delete me.editItem;
-        }
+        };
+
+        var params = {
+          name: item['ActionName'],
+          type: ['Action']
+        };
+        data.jsonform = me.showjson(item[name], params, onSuccess, onClose, me.VueConfig.data.FormData);
       };
 
-      var onClose = function (value) {
-        data.editItem = undefined;
-      };
+      methods.onSave = function () {
+        FormData.DisablePersistState = false;
+        FormData.DisablePersistParameters = false;
+        FormData.DisablePersistTransitionHistory = false;
 
-      var params = {
-        name: item['ActionName'],
-        type: ['Action']
-      };
-      data.jsonform = me.showjson(item[name], params, onSuccess, onClose, me.VueConfig.data.FormData);
-    };
-
-    methods.onSave = function () {
-      FormData.DisablePersistState = false;
-      FormData.DisablePersistParameters = false;
-      FormData.DisablePersistTransitionHistory = false;
-
-      const persists = data.checkedPersists;
-      for (var i = 0; i < persists?.length; i++) {
-        switch (persists[i]) {
-          case  data.labels.DisablePersists.DisablePersistState:
-            data.FormData.DisablePersistState = true;
-            break;
-          case data.labels.DisablePersists.DisablePersistParameters:
-            data.FormData.DisablePersistParameters = true;
-            break;
-          case data.labels.DisablePersists.DisablePersistTransitionHistory:
-            data.FormData.DisablePersistTransitionHistory = true;
-            break;
-        }
-      }
-
-      // === SAVE CUSTOM FIELDS AS ANNOTATIONS ===
-      // Remove existing custom annotations
-      FormData.Annotations = FormData.Annotations.filter(function(ann) {
-        return ann.Name !== 'CustomPriority' && 
-               ann.Name !== 'CustomCategory' && 
-               ann.Name !== 'CustomNotes';
-      });
-      
-      // Add custom fields as annotations if they have values
-      if (FormData.CustomPriority) {
-        FormData.Annotations.push({
-          Name: 'CustomPriority',
-          JsonValue: FormData.CustomPriority
-        });
-      }
-      if (FormData.CustomCategory) {
-        FormData.Annotations.push({
-          Name: 'CustomCategory',
-          JsonValue: FormData.CustomCategory
-        });
-      }
-      if (FormData.CustomNotes) {
-        FormData.Annotations.push({
-          Name: 'CustomNotes',
-          JsonValue: FormData.CustomNotes
-        });
-      }
-      // === END CUSTOM FIELDS SAVE ===
-
-      if (this.$refs) {
-        WorkflowDesignerCommon.validateForms(this.$refs).then(isValid => {
-          if (isValid && methods.validate()) {
-            me.onSuccess(data.FormData);
-            me.onClose(true);
+        const persists = data.checkedPersists;
+        for (var i = 0; i < persists?.length; i++) {
+          switch (persists[i]) {
+            case  data.labels.DisablePersists.DisablePersistState:
+              data.FormData.DisablePersistState = true;
+              break;
+            case data.labels.DisablePersists.DisablePersistParameters:
+              data.FormData.DisablePersistParameters = true;
+              break;
+            case data.labels.DisablePersists.DisablePersistTransitionHistory:
+              data.FormData.DisablePersistTransitionHistory = true;
+              break;
           }
-        }).catch(() => { }) // Validation failed
-      }
-    };
-
-    methods.onClose = function () {
-      if (data.readonly) {
-        me.onClose(true);
-        return;
-      }
-
-      var originalItem = data.originalItem;
-      var item = data.FormData;
-
-      if (WorkflowDesignerCommon.deepCompare(originalItem, item)) {
-        me.onClose(true);
-      } else {
-        me.showConfirm();
-        return false;
-      }
-    };
-
-    methods.onCloseSave = function () {
-      me.onClose(true);
-    };
-
-    me.showConfirm = function () {
-      methods.showConfirm({
-        title: WorkflowDesignerConstants.DialogConfirmText,
-        message: WorkflowDesignerConstants.CloseWithoutSaving,
-        onSuccess: function () {
-          methods.onCloseSave();
         }
-      });
+
+        // === SAVE CUSTOM FIELDS AS ANNOTATIONS ===
+        // Remove existing custom annotations
+        FormData.Annotations = FormData.Annotations.filter(function(ann) {
+          return ann.Name !== 'CustomPriority' &&
+                 ann.Name !== 'CustomCategory' &&
+                 ann.Name !== 'CustomNotes';
+        });
+
+        // Add custom fields as annotations if they have values
+        if (FormData.CustomPriority) {
+          FormData.Annotations.push({
+            Name: 'CustomPriority',
+            JsonValue: FormData.CustomPriority
+          });
+        }
+        if (FormData.CustomCategory) {
+          FormData.Annotations.push({
+            Name: 'CustomCategory',
+            JsonValue: FormData.CustomCategory
+          });
+        }
+        if (FormData.CustomNotes) {
+          FormData.Annotations.push({
+            Name: 'CustomNotes',
+            JsonValue: FormData.CustomNotes
+          });
+        }
+        // === END CUSTOM FIELDS SAVE ===
+
+        if (this.$refs) {
+          WorkflowDesignerCommon.validateForms(this.$refs).then(isValid => {
+            if (isValid && methods.validate()) {
+              me.onSuccess(data.FormData);
+              me.onClose(true);
+            }
+          }).catch(() => { }) // Validation failed
+        }
+      };
+
+      methods.onClose = function () {
+        if (data.readonly) {
+          me.onClose(true);
+          return;
+        }
+
+        var originalItem = data.originalItem;
+        var item = data.FormData;
+
+        if (WorkflowDesignerCommon.deepCompare(originalItem, item)) {
+          me.onClose(true);
+        } else {
+          me.showConfirm();
+          return false;
+        }
+      };
+
+      methods.onCloseSave = function () {
+        me.onClose(true);
+      };
+
+      me.showConfirm = function () {
+        methods.showConfirm({
+          title: WorkflowDesignerConstants.DialogConfirmText,
+          message: WorkflowDesignerConstants.CloseWithoutSaving,
+          onSuccess: function () {
+            methods.onCloseSave();
+          }
+        });
+      }
     }
-  }
 </script>
