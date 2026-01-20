@@ -1,5 +1,6 @@
 ﻿using AutoMapper;
 using System;
+using WF.Sample.MsSql.Entities;
 
 namespace WF.Sample.MsSql
 {
@@ -17,6 +18,11 @@ namespace WF.Sample.MsSql
                 cfg.CreateMap<Employee, Business.Model.Employee>();
                 cfg.CreateMap<Role, Business.Model.Role>();
                 cfg.CreateMap<EmployeeRole, Business.Model.EmployeeRole>();
+                cfg.CreateMap<TenantWorkflowScheme, Business.Model.TenantWorkflowSchemeModel>()
+                    .ForMember(dest => dest.Name, opt =>
+                    {
+                        opt.MapFrom(src => src.Tenant.TenantName);
+                    });
 
                 cfg.CreateMap<Document, Business.Model.Document>();
             });

@@ -15,6 +15,8 @@ using WF.Sample.Business.Workflow;
 using WF.Sample.Domain;
 using WF.Sample.Helpers;
 using WF.Sample.Models;
+using WF.Sample.MsSql.Entities;
+using WF.Sample.MsSql.Implementation;
 
 namespace WF.Sample.Controllers
 {
@@ -22,13 +24,21 @@ namespace WF.Sample.Controllers
     {
         private readonly IDocumentRepository _documentRepository;
         private readonly IEmployeeRepository _employeeRepository;
+        private readonly ITenantRepository _tenantRepository;
         private readonly IMapper _mapper;
         private int pageSize = 15;
-        public DocumentController(IDocumentRepository documentRepository, IEmployeeRepository employeeRepository, IMapper mapper)
+        private readonly MultiTenantRuntimeManager _runtimeManager;
+        public DocumentController(IDocumentRepository documentRepository, 
+            IEmployeeRepository employeeRepository, 
+            IMapper mapper, 
+            MultiTenantRuntimeManager runtimeManager,
+            ITenantRepository tenantRepository)
         {
             _documentRepository = documentRepository;
             _employeeRepository = employeeRepository;
             _mapper = mapper;
+            _runtimeManager = runtimeManager;
+            _tenantRepository = tenantRepository;
         }
 
         #region Index
@@ -46,12 +56,15 @@ namespace WF.Sample.Controllers
 
         public async Task<ActionResult> Inbox(int page = 1)
         {
+            var tenantId = GetCurrentTenantId();
+            var runtime = _runtimeManager.GetRuntimeForTenant(tenantId);
+
             var identityId = CurrentUserSettings.GetCurrentUser(HttpContext).ToString();
             
-            var inbox = await WorkflowInit.Runtime.PersistenceProvider
+            var inbox = await runtime.PersistenceProvider
                 .GetInboxByIdentityIdAsync(identityId, Paging.Create(page, pageSize));
             
-            int count = await WorkflowInit.Runtime.PersistenceProvider.GetInboxCountByIdentityIdAsync(identityId);
+            int count = await runtime.PersistenceProvider.GetInboxCountByIdentityIdAsync(identityId);
 
             return View("Inbox", new DocumentListModel<InboxDocumentModel>()
             {
@@ -64,12 +77,15 @@ namespace WF.Sample.Controllers
 
         public async Task<ActionResult> Outbox(int page = 1)
         {
+            var tenantId = GetCurrentTenantId();
+            var runtime = _runtimeManager.GetRuntimeForTenant(tenantId);
+
             var identityId = CurrentUserSettings.GetCurrentUser(HttpContext).ToString();
             
-            var outbox = await WorkflowInit.Runtime.PersistenceProvider
+            var outbox = await runtime.PersistenceProvider
                 .GetOutboxByIdentityIdAsync(identityId, Paging.Create(page, pageSize));
             
-            int count = await WorkflowInit.Runtime.PersistenceProvider.GetOutboxCountByIdentityIdAsync(identityId);
+            int count = await runtime.PersistenceProvider.GetOutboxCountByIdentityIdAsync(identityId);
             
             return View("Outbox", new DocumentListModel<OutboxDocumentModel>()
             {
@@ -92,7 +108,7 @@ namespace WF.Sample.Controllers
                 Document d = _documentRepository.Get(Id.Value);
                 if(d != null)
                 {
-                    var tenantId = "tenant1";
+                    var tenantId = "Tenant_Tenant1";
                     await CreateWorkflowIfNotExists(d, Id.Value, tenantId);
                     var history = await GetApprovalHistory(Id.Value);
                     
@@ -174,7 +190,7 @@ namespace WF.Sample.Controllers
             {
                 await ExecuteCommand(doc.Id, button, model);
             }
-            return string.IsNullOrWhiteSpace(action) ? RedirectToAction("Edit", new { doc.Id }) : RedirectToAction(action, new { doc.Id });
+            return string.IsNullOrWhiteSpace(action) ? RedirectToAction("Edit", new { tenantId = "Tenant_Tenant1" }) : RedirectToAction(action, new { doc.Id });
 
         }
 
@@ -189,7 +205,7 @@ namespace WF.Sample.Controllers
                 Document d = _documentRepository.Get(Id.Value);
                 if (d != null)
                 {
-                    var tenantId = "tenant2";
+                    var tenantId = GetCurrentTenantId();
                     await CreateWorkflowIfNotExists(d, Id.Value, tenantId);
                     var history = await GetApprovalHistory(Id.Value);
 
@@ -244,11 +260,14 @@ namespace WF.Sample.Controllers
             if (ids == null || ids.Length == 0)
                 return Content("Items not selected");
 
+            var tenantId = GetCurrentTenantId();
+            var runtime = _runtimeManager.GetRuntimeForTenant(tenantId);
+
             try
             {
                 foreach (var id in ids)
                 {
-                    await WorkflowInit.Runtime.PersistenceProvider.DeleteProcessAsync(id);
+                    await runtime.PersistenceProvider.DeleteProcessAsync(id);
                 }
                 
                 _documentRepository.Delete(ids);
@@ -267,8 +286,10 @@ namespace WF.Sample.Controllers
         private async Task<DocumentCommandModel[]> GetCommands(Guid id)
         {
             var result = new List<DocumentCommandModel>();
-            
-            var commands = await WorkflowInit.Runtime.GetAvailableCommandsAsync(id, CurrentUserSettings.GetCurrentUser(HttpContext).ToString());
+            var tenantId = GetCurrentTenantId();
+            var runtime = _runtimeManager.GetRuntimeForTenant(tenantId);
+
+            var commands = await runtime.GetAvailableCommandsAsync(id, CurrentUserSettings.GetCurrentUser(HttpContext).ToString());
             foreach (var workflowCommand in commands)
             {
                 if (result.Count(c => c.key == workflowCommand.CommandName) == 0)
@@ -279,9 +300,11 @@ namespace WF.Sample.Controllers
 
         private async Task<Dictionary<string, string>> GetStates(Guid id)
         {
+            var tenantId = GetCurrentTenantId();
+            var runtime = _runtimeManager.GetRuntimeForTenant(tenantId);
 
             var result = new Dictionary<string, string>();
-            var states = await WorkflowInit.Runtime.GetAvailableStateToSetAsync(id);
+            var states = await runtime.GetAvailableStateToSetAsync(id);
             foreach (var state in states)
             {
                 if (!result.ContainsKey(state.Name))
@@ -294,7 +317,10 @@ namespace WF.Sample.Controllers
         private async Task ExecuteCommand(Guid id, string commandName, DocumentModel document)
         {
             var currentUser = CurrentUserSettings.GetCurrentUser(HttpContext).ToString();
-            
+
+            var tenantId = GetCurrentTenantId();
+            var runtime = _runtimeManager.GetRuntimeForTenant(tenantId);
+
             if (commandName.Equals("SetState", StringComparison.InvariantCultureIgnoreCase))
             {
                 if (string.IsNullOrEmpty(document.StateNameToSet))
@@ -306,7 +332,7 @@ namespace WF.Sample.Controllers
                     ImpersonatedIdentityId = currentUser
                 }.AddTemporaryParameter("Comment",document.Comment);
 
-                await WorkflowInit.Runtime.SetStateAsync(setStateParams);
+                await runtime.SetStateAsync(setStateParams);
               
                 return;
             }
@@ -315,7 +341,7 @@ namespace WF.Sample.Controllers
             {
                 if (string.IsNullOrEmpty(document.StateNameToSet))
                     return;
-                var pi = await WorkflowInit.Runtime.GetProcessInstanceAndFillProcessParametersAsync(id);
+                var pi = await runtime.GetProcessInstanceAndFillProcessParametersAsync(id);
 
                 var activity = pi.ProcessScheme.Activities.FirstOrDefault(a => a.IsForSetState && a.State.Equals(document.StateNameToSet, StringComparison.OrdinalIgnoreCase));
 
@@ -328,12 +354,12 @@ namespace WF.Sample.Controllers
                     IdentityId = currentUser,
                     ImpersonatedIdentityId = currentUser
                 }.AddTemporaryParameter("Comment",document.Comment);
-                
-                await WorkflowInit.Runtime.ResumeAsync(resumeParams);
+
+                await runtime.ResumeAsync(resumeParams);
                 return;
             }
 
-            var commands = await WorkflowInit.Runtime.GetAvailableCommandsAsync(id, currentUser);
+            var commands = await runtime.GetAvailableCommandsAsync(id, currentUser);
 
             var command =
                 commands.FirstOrDefault(
@@ -349,7 +375,7 @@ namespace WF.Sample.Controllers
             if (command.Parameters.Count(p => p.ParameterName == "Comment") == 1)
                 command.Parameters.Single(p => p.ParameterName == "Comment").Value = document.Comment ?? string.Empty;
 
-            await WorkflowInit.Runtime.ExecuteCommandAsync(command,currentUser,currentUser);
+            await runtime.ExecuteCommandAsync(command,currentUser,currentUser);
         }
 
         private DocumentModel1 GetDocumentModel1(DocumentModel document)
@@ -369,19 +395,22 @@ namespace WF.Sample.Controllers
 
         private async Task CreateWorkflowIfNotExists(Document d, Guid id, string tenantId)
         {
-            if (await WorkflowInit.Runtime.IsProcessExistsAsync(id))
+            var runtime = _runtimeManager.GetRuntimeForTenant(tenantId);
+
+            if (await runtime.IsProcessExistsAsync(id))
                 return;
+
 
             var currentUser = CurrentUserSettings.GetCurrentUser(HttpContext).ToString();
 
-            //await WorkflowInit.Runtime.CreateInstanceAsync("SimpleWF", id);
+            //await runtime.CreateInstanceAsync("SimpleWF", id);
             var createInstanceParameters = new CreateInstanceParams("SimpleWF", id)
             {
-                TenantId = tenantId // ✅ built-in tenant support
+                //TenantId = tenantId // ✅ built-in tenant support
             }
-                .AddPersistentParameter("RequestorName", d.Name);
+            .AddPersistentParameter("RequestorName", d.Name);
 
-            await WorkflowInit.Runtime.CreateInstanceAsync(createInstanceParameters);
+            await runtime.CreateInstanceAsync(createInstanceParameters);
         }
 
         #endregion
@@ -476,7 +505,10 @@ namespace WF.Sample.Controllers
         
         private async Task<List<DocumentApprovalHistory>> GetApprovalHistory(Guid id)
         {
-            var approvalHistory = await WorkflowInit.Runtime.PersistenceProvider
+            var tenantId = GetCurrentTenantId();
+            var runtime = _runtimeManager.GetRuntimeForTenant(tenantId);
+
+            var approvalHistory = await runtime.PersistenceProvider
                 .GetApprovalHistoryByProcessIdAsync(id);
             var employees =  _employeeRepository.GetAll();
             List<DocumentApprovalHistory> histories = new List<DocumentApprovalHistory>();
@@ -519,6 +551,30 @@ namespace WF.Sample.Controllers
             }
 
             return histories;
+        }
+
+        private string GetCurrentTenantId()
+        {
+            var currentTenant = TenantHelper.GetCurrentTenant(HttpContext);
+
+            if (!string.IsNullOrEmpty(currentTenant))
+                return currentTenant;
+            // Get tenant from employee
+            var identityId = CurrentUserSettings.GetCurrentUser(HttpContext);
+
+            var tenants = _employeeRepository.GetTenants(identityId);
+
+            if (tenants.Count > 0)
+                return $"Tenant_{tenants[0]}";
+
+            // Get tenant from header
+            var tenantId = HttpContext?.Request.Headers["X-Tenant-Id"].FirstOrDefault();
+
+            // Or from query string
+            if (string.IsNullOrEmpty(tenantId))
+                tenantId = HttpContext?.Request.Query["tenantId"].FirstOrDefault();
+
+            return tenantId ?? "Tenant_Tenant1"; // Default tenant
         }
     }
 }

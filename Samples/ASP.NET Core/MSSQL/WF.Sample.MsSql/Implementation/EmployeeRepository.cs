@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using OptimaJet.Workflow.Core.Persistence;
 using WF.Sample.Business.DataAccess;
+using WF.Sample.MsSql.Entities;
 
 
 namespace WF.Sample.MsSql.Implementation
@@ -17,6 +18,13 @@ namespace WF.Sample.MsSql.Implementation
             _sampleContext = sampleContext;
         }
 
+        public string ConnectionString
+        {
+            get
+            {
+                return _sampleContext.Database.GetConnectionString();
+            }
+        }
         public bool CheckRole(Guid employeeId, string roleName)
         {
             return _sampleContext.EmployeeRoles.Any(r => r.EmployeeId == employeeId && r.Role.Name == roleName);
@@ -89,6 +97,28 @@ namespace WF.Sample.MsSql.Implementation
                               select workflowScheme.Code).ToList();
 
             return schemeCodes;
+        }
+
+
+        public List<string> GetTenants(Guid employeeId)
+        {
+            // Join TenantEmployee, TenantWorkflowScheme, and WorkflowScheme to get scheme codes
+            var schemeCodes = (from tenantEmployee in _sampleContext.TenantEmployees
+                               join tenant
+                                 in _sampleContext.Tenants
+                                    on tenantEmployee.TenantId equals tenant.TenantId
+                                    where tenantEmployee.EmployeeId == employeeId
+                                    select tenant.TenantName).ToList();
+
+            return schemeCodes;
+        }
+
+        public Guid GetTenantId(Guid employeeId)
+        {
+            if (employeeId == Guid.Empty)
+                return Guid.Empty;
+
+            return _sampleContext.TenantEmployees.FirstOrDefault(e => e.EmployeeId == employeeId)?.TenantId ?? Guid.Empty;
         }
     }
 }

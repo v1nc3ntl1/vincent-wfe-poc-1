@@ -5,6 +5,9 @@
       "type": "WF.Sample.MsSql.SampleContext"
     },
     {
+      "type": "WF.Sample.Business.Workflow.MultiTenantRuntimeManager, WF.Sample.Business"
+    },
+    {
       "type": "WF.Sample.MsSql.Implementation.DocumentRepository",
       "services": [
         {
@@ -17,6 +20,14 @@
       "services": [
         {
           "type": "WF.Sample.Business.DataAccess.IEmployeeRepository, WF.Sample.Business"
+        }
+      ]
+    },
+    {
+      "type": "WF.Sample.MsSql.Implementation.TenantRepository",
+      "services": [
+        {
+          "type": "WF.Sample.Business.DataAccess.ITenantRepository, WF.Sample.Business"
         }
       ]
     },
@@ -37,10 +48,10 @@
       ]
     },
     {
-      "type": "WF.Sample.MsSql.Implementation.PersistenceProviderContainer",
+      "type": "WF.Sample.MsSql.Implementation.WorkflowProviderFactory, WF.Sample.MsSql",
       "services": [
         {
-          "type": "WF.Sample.Business.DataAccess.IPersistenceProviderContainer, WF.Sample.Business"
+          "type": "WF.Sample.Business.Workflow.IWorkflowProviderFactory, WF.Sample.Business"
         }
       ]
     }

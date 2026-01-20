@@ -21,15 +21,18 @@ namespace WF.Sample.Controllers
         private readonly IEmployeeRepository _employeeRepository;
         private readonly ISchemeActionMappingRepository _schemeActionMappingRepository;
         private readonly IWorkflowActionProvider _actionProvider;
+        private readonly MultiTenantRuntimeManager _runtimeManager;
 
         public DesignerController(
             IEmployeeRepository employeeRepository,
             ISchemeActionMappingRepository schemeActionMappingRepository,
-            IWorkflowActionProvider actionProvider)
+            IWorkflowActionProvider actionProvider,
+            MultiTenantRuntimeManager runtimeManager)
         {
             _employeeRepository = employeeRepository;
             _schemeActionMappingRepository = schemeActionMappingRepository;
             _actionProvider = actionProvider;
+            _runtimeManager = runtimeManager;
         }
 
         public async Task<ActionResult> Index(string schemeName)
@@ -117,13 +120,39 @@ namespace WF.Sample.Controllers
                 
             }
 
-            (string res, bool hasError) = await WorkflowInit.Runtime.DesignerAPIAsync(pars, filestream);
-            
+            var tenantId = GetCurrentTenantId();
+            var runtime = _runtimeManager.GetRuntimeForTenant(tenantId);
+
+            (string res, bool hasError) = await runtime.DesignerAPIAsync(pars, filestream);
+
             if (operation == "downloadscheme" && !hasError)
                 return File(Encoding.UTF8.GetBytes(res), "text/xml");
 
             return Content(res);
         }
 
-     }
+        private string GetCurrentTenantId()
+        {
+            var currentTenant = TenantHelper.GetCurrentTenant(HttpContext);
+
+            if (!string.IsNullOrEmpty(currentTenant))
+                return currentTenant;
+            // Get tenant from employee
+            var identityId = CurrentUserSettings.GetCurrentUser(HttpContext);
+
+            var tenants = _employeeRepository.GetTenants(identityId);
+
+            if (tenants.Count > 0)
+                return $"Tenant_{tenants[0]}";
+
+            // Get tenant from header
+            var tenantId = HttpContext?.Request.Headers["X-Tenant-Id"].FirstOrDefault();
+
+            // Or from query string
+            if (string.IsNullOrEmpty(tenantId))
+                tenantId = HttpContext?.Request.Query["tenantId"].FirstOrDefault();
+
+            return tenantId ?? "Tenant_Tenant1"; // Default tenant
+        }
+    }
 }

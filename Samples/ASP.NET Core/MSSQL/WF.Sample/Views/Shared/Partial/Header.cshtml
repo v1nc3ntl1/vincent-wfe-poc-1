@@ -1,10 +1,13 @@
 ﻿@using System.Linq
+@using System.Configuration
+@using Microsoft.Extensions.Configuration
 @using WF.Sample.Business.Model
 @using WF.Sample.Helpers
 @using WF.Sample.Business.DataAccess
 
 @inject IEmployeeRepository EmployeeRepository
 @inject Microsoft.AspNetCore.Http.IHttpContextAccessor ContextAccessor
+@inject IConfiguration Configuration
 
 @{
     Guid currentEmployeeId = CurrentUserSettings.GetCurrentUser(ContextAccessor.HttpContext);
@@ -19,15 +22,22 @@
         }
     }
 
+    string currentTenant = TenantHelper.GetCurrentTenant(ContextAccessor.HttpContext);
+
     var htmlAtt = new Dictionary<string, object>();
     htmlAtt.Add("class", "ui dropdown");
     htmlAtt.Add("onchange", "CurrentEmployee_OnChange(this);");
 
-
+    var htmlAtt2 = new Dictionary<string, object>();
+    htmlAtt2.Add("class", "ui dropdown");
+    htmlAtt2.Add("onchange", "CurrentTenant_OnChange(this);");
 }
 <script>
     function CurrentEmployee_OnChange(sender) {
         window.location.search = "CurrentEmployee=" + sender.value;
+    }
+    function CurrentTenant_OnChange(sender) {
+         window.location.search = "CurrentTenant=" + sender.value;
     }
 </script>
 
@@ -42,5 +52,18 @@
                              Selected = item.Id == currentEmployeeId
                          }).ToList(),
                         htmlAtt)
+    </div>
+</div>
+<div class="ui form" style="min-width: 300px; float: right;">
+    <div class="field">
+        <label>Current Tenant</label>
+@Html.DropDownList("CurrentTenant",
+                        TenantHelper.GetAllTenantConfig(Configuration).Select(item => new SelectListItem()
+                        {
+                            Text = item.Name,
+                            Value = item.Name,
+                            Selected = string.Equals(item.Name, currentTenant, StringComparison.OrdinalIgnoreCase)
+                        }).ToList(),
+                htmlAtt2)
     </div>
 </div>

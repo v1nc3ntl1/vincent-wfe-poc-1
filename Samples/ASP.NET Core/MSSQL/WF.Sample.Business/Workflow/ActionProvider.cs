@@ -141,6 +141,7 @@ namespace WF.Sample.Business.Workflow
         private async Task CollectCustomFields(ProcessInstance processInstance, WorkflowRuntime runtime, string actionParameter, CancellationToken token)
         {
             var annotation = processInstance.CurrentActivity?.Annotations ?? new List<Annotation>();
+            string tenantParameter = processInstance.GetParameter<string>("TenantId");
 
             if (!annotation.Any())
             {

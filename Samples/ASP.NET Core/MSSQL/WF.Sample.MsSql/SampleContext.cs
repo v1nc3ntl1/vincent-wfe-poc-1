@@ -35,6 +35,8 @@ namespace WF.Sample.MsSql
 
         }
 
+        public string CurrentConnectionString => this.Database.GetConnectionString();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<Employee>()

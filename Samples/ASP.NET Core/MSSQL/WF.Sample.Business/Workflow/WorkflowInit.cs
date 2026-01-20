@@ -15,21 +15,29 @@ using OptimaJet.Workflow.Plugins.AssignmentsPlugin;
 using WF.Sample.Business.Migrations;
 using WF.Sample.Business.Model;
 using WF.Sample.Business.Plugins;
+using System.Linq;
+using WF.Sample.Business.Tenant;
 
 namespace WF.Sample.Business.Workflow
 {
+
     public static class WorkflowInit
     {
         private static volatile WorkflowRuntime _runtime;
+        private static volatile List<WorkflowRuntime> _runtimeTenantList = new List<WorkflowRuntime>();
 
         private static readonly object _sync = new object();
+
+        private static volatile List<TenantConfig> allTenantsConfig;
 
         public static IDataServiceProvider DataServiceProvider { get; private set; }
 
         public static WorkflowRuntime Create(IDataServiceProvider dataServiceProvider)
         {
             DataServiceProvider = dataServiceProvider;
-            CreateRuntime();
+            // Load tenants from DB or config and create runtimes for each tenant if needed
+
+            CreateRuntimeAllTenants();
             return Runtime;
         }
 
@@ -82,12 +90,20 @@ namespace WF.Sample.Business.Workflow
                         
                         #endregion BasicPlugin Settings
                         
-                        var provider = DataServiceProvider.Get<IPersistenceProviderContainer>().Provider;
+                        // Get the container - DO NOT call .Provider yet!
+                        // We'll pass it to methods that need to resolve provider at runtime
+                        var providerContainer = DataServiceProvider.Get<IPersistenceProviderContainer>();
                         
                         var externalParametersProvider = new ExternalParametersProvider();
                         externalParametersProvider.GetDocument += GetDocument;
 
-                        var builder = new WorkflowBuilder<XElement>(provider, new XmlWorkflowParser(), provider).WithDefaultCache();
+                        // WorkflowBuilder needs a provider at initialization
+                        // This will be used for scheme loading during startup (when HttpContext is null)
+                        var builder = new WorkflowBuilder<XElement>(
+                            providerContainer.Provider,  // This evaluates once during startup 
+                            new XmlWorkflowParser(), 
+                            providerContainer.Provider
+                        ).WithDefaultCache();
 
                         _runtime = new WorkflowRuntime();
 
@@ -103,7 +119,7 @@ namespace WF.Sample.Business.Workflow
                             .WithActionProvider(new ActionProvider(DataServiceProvider))
                             .WithRuleProvider(new RuleProvider(DataServiceProvider))
                             .WithDesignerAutocompleteProvider(new AutoCompleteProvider())
-                            .WithPersistenceProvider(provider)
+                            .WithPersistenceProvider(providerContainer.Provider) // Evaluated once at startup
                             .SwitchAutoUpdateSchemeBeforeGetAvailableCommandsOn()
                             .RegisterAssemblyForCodeActions(Assembly.GetExecutingAssembly())
                             .WithPlugins(null, basicPlugin, loopPlugin, filePlugin, approvalPlugin, assignmentPlugin, auditPlugin)
@@ -121,7 +137,112 @@ namespace WF.Sample.Business.Workflow
                 }
             }
         }
-        
+
+        private static void CreateRuntimeAllTenants()
+        {
+            allTenantsConfig = GetAllTenantConfigs();
+
+            if (_runtimeTenantList.Count < 1) return;
+
+            for (var counter = 0; counter < _runtimeTenantList.Count; counter++)
+            {
+                var tenant = _runtimeTenantList[counter];
+
+                lock (_sync)
+                {
+                    if (tenant == null)
+                    {
+                        var loopPlugin = new LoopPlugin();
+                        var filePlugin = new FilePlugin();
+                        var approvalPlugin = new ApprovalPlugin();
+                        var assignmentPlugin = new AssignmentPlugin();
+                        var auditPlugin = new AuditPlugin<TEnumActions, TEnumActionsAsync, TEnumConditions, TEnumConditionsAsync>(new AuditRepository());
+
+                        assignmentPlugin.OnDeadlineToCompleteAsync += CheckDeadlineToCompleteAsync;
+                        assignmentPlugin.OnDeadlineToStartAsync += CheckDeadlineToStartAsync;
+
+                        #region ApprovalPlugin Settings
+
+                        approvalPlugin.GetUserNamesByIds += GeUserNamesByIds;
+                        // approvalPlugin.AutoApprovalHistory = true;
+                        // approvalPlugin.NameParameterForComment = "Comment";
+
+                        #endregion ApprovalPlugin Settings
+
+                        var basicPlugin = new BasicPlugin();
+
+                        #region BasicPlugin Settings
+
+                        //not implemented
+                        basicPlugin.ApproversInStageAsync += ApproversInStageAsync;
+
+                        basicPlugin.UsersInRoleAsync += UsersInRoleAsync;
+                        basicPlugin.CheckPredefinedActorAsync += CheckPredefinedActorAsync;
+                        basicPlugin.GetPredefinedIdentitiesAsync += GetPredefinedIdentitiesAsync;
+                        basicPlugin.UpdateDocumentStateAsync += UpdateDocumentStateAsync;
+
+                        basicPlugin.WithActors(new List<string>() { "Manager", "Author" });
+
+                        #endregion BasicPlugin Settings
+
+                        // Get the container - DO NOT call .Provider yet!
+                        // We'll pass it to methods that need to resolve provider at runtime
+                        var providerContainer = DataServiceProvider.Get<IPersistenceProviderContainer>();
+
+                        var externalParametersProvider = new ExternalParametersProvider();
+                        externalParametersProvider.GetDocument += GetDocument;
+
+                        // WorkflowBuilder needs a provider at initialization
+                        // This will be used for scheme loading during startup (when HttpContext is null)
+                        var builder = new WorkflowBuilder<XElement>(
+                            providerContainer.Provider,  // This evaluates once during startup 
+                            new XmlWorkflowParser(),
+                            providerContainer.Provider
+                        ).WithDefaultCache();
+
+                        tenant = new WorkflowRuntime();
+
+                        tenant.GetUsersWithIdentitiesAsync += GetUsersWithIdentitiesAsync;
+                        tenant.GetUserByIdentityAsync += GetUserById;
+                        tenant.AssignmentApi.OnUpdateAssignment += OnUpdateAssignment;
+                        tenant.AssignmentApi.OnPostUpdateAssignment += OnPostUpdateAssignment;
+                        tenant.GetCustomTimerValueAsync += GetCustomTimerValueAsync;
+                        tenant.GetCustomTimerValueAsync += GetCustomTimerValueAsync;
+
+                        tenant
+                            .WithBuilder(builder)
+                            .WithActionProvider(new ActionProvider(DataServiceProvider))
+                            .WithRuleProvider(new RuleProvider(DataServiceProvider))
+                            .WithDesignerAutocompleteProvider(new AutoCompleteProvider())
+                            .WithPersistenceProvider(providerContainer.Provider) // Evaluated once at startup
+                            .SwitchAutoUpdateSchemeBeforeGetAvailableCommandsOn()
+                            .RegisterAssemblyForCodeActions(Assembly.GetExecutingAssembly())
+                            .WithPlugins(null, basicPlugin, loopPlugin, filePlugin, approvalPlugin, assignmentPlugin, auditPlugin)
+                            .WithExternalParametersProvider(externalParametersProvider)
+                            .CodeActionsDebugOn()
+                            .RunMigrations()
+                            .RunCustomMigration(typeof(Migration2000010CreateObjects).Assembly)
+                            .EnableCodeActions()
+                            .AsSingleServer() //.AsMultiServer()
+                            .CodeActionsDebugOn()
+                        //    .WithConsoleAllLogger()
+                            .Start();
+
+                    }
+                }
+            }
+        }
+
+        private static List<TenantConfig> GetAllTenantConfigs()
+        {
+            return new List<TenantConfig>()
+            {
+                new TenantConfig { Name = "Tenant_Tenant1", ConnectionString = "Data Source=.\\SQL2022;Initial Catalog=workflowenginedb1;Integrated Security=False;User ID=sa;Password=12345;Encrypt=False;TrustServerCertificate=True" },
+                new TenantConfig { Name = "Tenant_Tenant2", ConnectionString = "Data Source=.\\SQL2022;Initial Catalog=workflowenginedb2;Integrated Security=False;User ID=sa;Password=12345;Encrypt=False;TrustServerCertificate=True" }
+            };
+        }
+
+
         public static async Task<DateTime?> GetCustomTimerValueAsync(string value, string name)
         {
             return value == "ten seconds" ? Runtime.RuntimeDateTimeNow.AddSeconds(10) : (DateTime?) null;
@@ -198,7 +319,7 @@ namespace WF.Sample.Business.Workflow
         public static async Task<IEnumerable<string>> UsersInRoleAsync(string roleName, ProcessInstance processInstance)
         {
             var provider = DataServiceProvider.Get<IEmployeeRepository>();
-            return  provider.GetInRole(roleName);
+            return provider.GetInRole(roleName);
         }
         
         public static async Task<bool> CheckPredefinedActorAsync(ProcessInstance processInstance, WorkflowRuntime runtime, string parameter, string identityId)
@@ -269,11 +390,11 @@ namespace WF.Sample.Business.Workflow
             var doc = docRepository.Get(processInstance.ProcessId);
             return doc;
         }
-        
+
         public static WorkflowRuntime Runtime => _runtime;
         
     }
-    
+
     public enum TEnumActions
     {
         Action1,
@@ -297,4 +418,4 @@ namespace WF.Sample.Business.Workflow
         AsyncCondition1,
         AsyncCondition2
     }
-}   
+}

@@ -9,11 +9,14 @@ namespace WF.Sample.Business.DataAccess
 {
     public interface IEmployeeRepository
     {
+        string ConnectionString { get; }
         List<Model.Employee> GetAll();
         string GetNameById(Guid id);
         IEnumerable<string> GetInRole(string roleName);
         bool CheckRole(Guid employeeId, string roleName);
         List<Model.Employee> GetWithPaging(string userName = null, SortDirection sortDirection = SortDirection.Asc, Paging paging = null);
         List<string> GetSchemeCodesByEmployeeId(Guid employeeId);
+        Guid GetTenantId(Guid employeeId);
+        List<string> GetTenants(Guid employeeId);
     }
 }

@@ -5,19 +5,30 @@ using Autofac.Extensions.DependencyInjection;
 using AutoMapper;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Formatters.Xml;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OptimaJet.Workflow.Core.Runtime;
 using System;
+using System.Collections.Generic;
+using WF.Sample.Business.DataAccess;
 using WF.Sample.Business.Workflow;
+using WF.Sample.Helpers;
+using WF.Sample.MsSql;
+using WF.Sample.MsSql.Implementation;
 using WF.Sample.ServiceLocation;
 
 namespace WF.Sample
 {
     public class Startup
     {
+        private ILogger<Startup> _logger;
+        
         public Startup(IConfiguration configuration)
         {
             Configuration = configuration;
@@ -42,7 +53,7 @@ namespace WF.Sample
             {
                 options.AddPolicy("AllowAppA", policy =>
                     policy.WithOrigins("http://applicationa")
-                    .WithOrigins("http://applicationa/templates")
+                          .WithOrigins("http://applicationa/templates")
                           .AllowAnyMethod()
                           .AllowAnyHeader());
             });
@@ -60,6 +71,16 @@ namespace WF.Sample
 
             builder.RegisterModule(module);
 
+            // Register the Autofac container itself
+            builder.Register(ctx => Container).As<IContainer>().SingleInstance();
+
+            // Register DataServiceProvider
+            builder.RegisterType<DataServiceProvider>()
+                   .As<IDataServiceProvider>()
+                   .InstancePerLifetimeScope();
+
+            ConfigureContainer(builder);
+
             builder.Register(ctx =>
             {
                 var dataServiceProvider = new DataServiceProvider(Container);
@@ -76,8 +97,10 @@ namespace WF.Sample
         }
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
-        public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
+        public void Configure(IApplicationBuilder app, IWebHostEnvironment env, ILogger<Startup> logger)
         {
+            _logger = logger;
+            
             if (env.IsDevelopment())
             {
                 app.UseDeveloperExceptionPage();
@@ -116,6 +139,21 @@ namespace WF.Sample
             });
 
             Runtime = WorkflowInit.Create(new DataServiceProvider(Container));
+        }
+
+        public void ConfigureContainer(ContainerBuilder builder)
+        {
+            // Register MultiTenantRuntimeManager as singleton
+            builder.Register(ctx =>
+            {
+                var dataServiceProvider = ctx.Resolve<IDataServiceProvider>();
+                var workflowProviderFactory = ctx.Resolve<IWorkflowProviderFactory>(); // Resolve the factory here
+
+                var tenantConfigs =TenantHelper.GetAllTenantConfig(Configuration);
+                return new MultiTenantRuntimeManager(dataServiceProvider, tenantConfigs, workflowProviderFactory);
+            })
+            .AsSelf()
+            .SingleInstance(); // Important: Singleton to keep runtimes alive
         }
     }
 }
