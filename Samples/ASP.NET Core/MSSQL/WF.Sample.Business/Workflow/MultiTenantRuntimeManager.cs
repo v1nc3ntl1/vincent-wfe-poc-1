@@ -18,7 +18,6 @@ namespace WF.Sample.Business.Workflow
     public class MultiTenantRuntimeManager
     {
         private readonly Dictionary<string, WorkflowRuntime> _runtimes;
-        private readonly IDataServiceProvider _dataServiceProvider;
         private readonly IWorkflowProviderFactory _providerFactory;
 
         public MultiTenantRuntimeManager(
@@ -26,7 +25,6 @@ namespace WF.Sample.Business.Workflow
             List<TenantConfig> tenantConfigs,
             IWorkflowProviderFactory providerFactory)
         {
-            _dataServiceProvider = dataServiceProvider;
             _providerFactory = providerFactory;
             _runtimes = new Dictionary<string, WorkflowRuntime>();
 
@@ -84,8 +82,8 @@ namespace WF.Sample.Business.Workflow
 
             runtime
                 .WithBuilder(builder)
-                .WithActionProvider(new ActionProvider(_dataServiceProvider))
-                .WithRuleProvider(new RuleProvider(_dataServiceProvider))
+                .WithActionProvider(new ActionProvider())
+                .WithRuleProvider(new RuleProvider())
                 .WithDesignerAutocompleteProvider(new AutoCompleteProvider())
                 .WithPersistenceProvider(provider) // Tenant-specific provider!
                 .SwitchAutoUpdateSchemeBeforeGetAvailableCommandsOn()

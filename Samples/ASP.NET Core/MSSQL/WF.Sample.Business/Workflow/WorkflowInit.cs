@@ -30,14 +30,23 @@ namespace WF.Sample.Business.Workflow
 
         private static volatile List<TenantConfig> allTenantsConfig;
 
-        public static IDataServiceProvider DataServiceProvider { get; private set; }
+        private static IDataServiceProvider _dataServiceProvider;
+     
+ // Public property with public setter so Startup.cs can set it before AddWorkflowTenants
+  public static IDataServiceProvider DataServiceProvider 
+      { 
+      get => _dataServiceProvider;
+       set => _dataServiceProvider = value;
+        }
 
-        public static WorkflowRuntime Create(IDataServiceProvider dataServiceProvider)
+        public static WorkflowRuntime Create(IDataServiceProvider dataServiceProvider, List<TenantConfig> tenantConfigs)
         {
-            DataServiceProvider = dataServiceProvider;
+         // Only set if not already set (to avoid overwriting)
+            if (_dataServiceProvider == null)
+     {
+   _dataServiceProvider = dataServiceProvider;
+    }
             // Load tenants from DB or config and create runtimes for each tenant if needed
-
-            CreateRuntimeAllTenants();
             return Runtime;
         }
 
@@ -116,8 +125,8 @@ namespace WF.Sample.Business.Workflow
                         
                         _runtime
                             .WithBuilder(builder)
-                            .WithActionProvider(new ActionProvider(DataServiceProvider))
-                            .WithRuleProvider(new RuleProvider(DataServiceProvider))
+                            .WithActionProvider(new ActionProvider())
+                            .WithRuleProvider(new RuleProvider())
                             .WithDesignerAutocompleteProvider(new AutoCompleteProvider())
                             .WithPersistenceProvider(providerContainer.Provider) // Evaluated once at startup
                             .SwitchAutoUpdateSchemeBeforeGetAvailableCommandsOn()
@@ -138,107 +147,76 @@ namespace WF.Sample.Business.Workflow
             }
         }
 
-        private static void CreateRuntimeAllTenants()
+        public static WorkflowRuntime ConfigureWorkflowRuntime(WorkflowRuntime runtime)
         {
-            allTenantsConfig = GetAllTenantConfigs();
+            var loopPlugin = new LoopPlugin();
+            var filePlugin = new FilePlugin();
+            var approvalPlugin = new ApprovalPlugin();
+            var assignmentPlugin = new AssignmentPlugin();
+            var auditPlugin = new AuditPlugin<TEnumActions, TEnumActionsAsync, TEnumConditions, TEnumConditionsAsync>(new AuditRepository());
 
-            if (_runtimeTenantList.Count < 1) return;
+            assignmentPlugin.OnDeadlineToCompleteAsync += CheckDeadlineToCompleteAsync;
+            assignmentPlugin.OnDeadlineToStartAsync += CheckDeadlineToStartAsync;
 
-            for (var counter = 0; counter < _runtimeTenantList.Count; counter++)
-            {
-                var tenant = _runtimeTenantList[counter];
+            #region ApprovalPlugin Settings
 
-                lock (_sync)
-                {
-                    if (tenant == null)
-                    {
-                        var loopPlugin = new LoopPlugin();
-                        var filePlugin = new FilePlugin();
-                        var approvalPlugin = new ApprovalPlugin();
-                        var assignmentPlugin = new AssignmentPlugin();
-                        var auditPlugin = new AuditPlugin<TEnumActions, TEnumActionsAsync, TEnumConditions, TEnumConditionsAsync>(new AuditRepository());
+            approvalPlugin.GetUserNamesByIds += GeUserNamesByIds;
+            // approvalPlugin.AutoApprovalHistory = true;
+            // approvalPlugin.NameParameterForComment = "Comment";
 
-                        assignmentPlugin.OnDeadlineToCompleteAsync += CheckDeadlineToCompleteAsync;
-                        assignmentPlugin.OnDeadlineToStartAsync += CheckDeadlineToStartAsync;
+            #endregion ApprovalPlugin Settings
 
-                        #region ApprovalPlugin Settings
+            var basicPlugin = new BasicPlugin();
 
-                        approvalPlugin.GetUserNamesByIds += GeUserNamesByIds;
-                        // approvalPlugin.AutoApprovalHistory = true;
-                        // approvalPlugin.NameParameterForComment = "Comment";
+            #region BasicPlugin Settings
 
-                        #endregion ApprovalPlugin Settings
+            //not implemented
+            basicPlugin.ApproversInStageAsync += ApproversInStageAsync;
 
-                        var basicPlugin = new BasicPlugin();
+            basicPlugin.UsersInRoleAsync += UsersInRoleAsync;
+            basicPlugin.CheckPredefinedActorAsync += CheckPredefinedActorAsync;
+            basicPlugin.GetPredefinedIdentitiesAsync += GetPredefinedIdentitiesAsync;
+            basicPlugin.UpdateDocumentStateAsync += UpdateDocumentStateAsync;
 
-                        #region BasicPlugin Settings
+            basicPlugin.WithActors(new List<string>() { "Manager", "Author" });
 
-                        //not implemented
-                        basicPlugin.ApproversInStageAsync += ApproversInStageAsync;
+            #endregion BasicPlugin Settings
 
-                        basicPlugin.UsersInRoleAsync += UsersInRoleAsync;
-                        basicPlugin.CheckPredefinedActorAsync += CheckPredefinedActorAsync;
-                        basicPlugin.GetPredefinedIdentitiesAsync += GetPredefinedIdentitiesAsync;
-                        basicPlugin.UpdateDocumentStateAsync += UpdateDocumentStateAsync;
+            var externalParametersProvider = new ExternalParametersProvider();
+            externalParametersProvider.GetDocument += GetDocument;
 
-                        basicPlugin.WithActors(new List<string>() { "Manager", "Author" });
+            runtime.GetUsersWithIdentitiesAsync += GetUsersWithIdentitiesAsync;
+            runtime.GetUserByIdentityAsync += GetUserById;
+            runtime.AssignmentApi.OnUpdateAssignment += OnUpdateAssignment;
+            runtime.AssignmentApi.OnPostUpdateAssignment += OnPostUpdateAssignment;
+            runtime.GetCustomTimerValueAsync += GetCustomTimerValueAsync;
+            runtime.GetCustomTimerValueAsync += GetCustomTimerValueAsync;
 
-                        #endregion BasicPlugin Settings
-
-                        // Get the container - DO NOT call .Provider yet!
-                        // We'll pass it to methods that need to resolve provider at runtime
-                        var providerContainer = DataServiceProvider.Get<IPersistenceProviderContainer>();
-
-                        var externalParametersProvider = new ExternalParametersProvider();
-                        externalParametersProvider.GetDocument += GetDocument;
-
-                        // WorkflowBuilder needs a provider at initialization
-                        // This will be used for scheme loading during startup (when HttpContext is null)
-                        var builder = new WorkflowBuilder<XElement>(
-                            providerContainer.Provider,  // This evaluates once during startup 
-                            new XmlWorkflowParser(),
-                            providerContainer.Provider
-                        ).WithDefaultCache();
-
-                        tenant = new WorkflowRuntime();
-
-                        tenant.GetUsersWithIdentitiesAsync += GetUsersWithIdentitiesAsync;
-                        tenant.GetUserByIdentityAsync += GetUserById;
-                        tenant.AssignmentApi.OnUpdateAssignment += OnUpdateAssignment;
-                        tenant.AssignmentApi.OnPostUpdateAssignment += OnPostUpdateAssignment;
-                        tenant.GetCustomTimerValueAsync += GetCustomTimerValueAsync;
-                        tenant.GetCustomTimerValueAsync += GetCustomTimerValueAsync;
-
-                        tenant
-                            .WithBuilder(builder)
-                            .WithActionProvider(new ActionProvider(DataServiceProvider))
-                            .WithRuleProvider(new RuleProvider(DataServiceProvider))
-                            .WithDesignerAutocompleteProvider(new AutoCompleteProvider())
-                            .WithPersistenceProvider(providerContainer.Provider) // Evaluated once at startup
-                            .SwitchAutoUpdateSchemeBeforeGetAvailableCommandsOn()
-                            .RegisterAssemblyForCodeActions(Assembly.GetExecutingAssembly())
-                            .WithPlugins(null, basicPlugin, loopPlugin, filePlugin, approvalPlugin, assignmentPlugin, auditPlugin)
-                            .WithExternalParametersProvider(externalParametersProvider)
-                            .CodeActionsDebugOn()
-                            .RunMigrations()
-                            .RunCustomMigration(typeof(Migration2000010CreateObjects).Assembly)
-                            .EnableCodeActions()
-                            .AsSingleServer() //.AsMultiServer()
-                            .CodeActionsDebugOn()
-                        //    .WithConsoleAllLogger()
-                            .Start();
-
-                    }
-                }
-            }
+            runtime
+                .WithActionProvider(new ActionProvider())
+                .WithRuleProvider(new RuleProvider())
+                .WithDesignerAutocompleteProvider(new AutoCompleteProvider())
+                .SwitchAutoUpdateSchemeBeforeGetAvailableCommandsOn()
+                .RegisterAssemblyForCodeActions(Assembly.GetExecutingAssembly())
+                .WithPlugins(null, basicPlugin, loopPlugin, filePlugin, approvalPlugin, assignmentPlugin, auditPlugin)
+                .WithExternalParametersProvider(externalParametersProvider)
+                .CodeActionsDebugOn()
+                .RunMigrations()
+                .RunCustomMigration(typeof(Migration2000010CreateObjects).Assembly)
+                .EnableCodeActions()
+                .AsSingleServer() //.AsMultiServer()
+                .CodeActionsDebugOn()
+                //   .WithConsoleAllLogger()
+                .Start();
+            return runtime;
         }
 
         private static List<TenantConfig> GetAllTenantConfigs()
         {
             return new List<TenantConfig>()
             {
-                new TenantConfig { Name = "Tenant_Tenant1", ConnectionString = "Data Source=.\\SQL2022;Initial Catalog=workflowenginedb1;Integrated Security=False;User ID=sa;Password=12345;Encrypt=False;TrustServerCertificate=True" },
-                new TenantConfig { Name = "Tenant_Tenant2", ConnectionString = "Data Source=.\\SQL2022;Initial Catalog=workflowenginedb2;Integrated Security=False;User ID=sa;Password=12345;Encrypt=False;TrustServerCertificate=True" }
+                new TenantConfig { Name = "Tenant_Tenant1", ConnectionString = "" },
+                new TenantConfig { Name = "Tenant_Tenant2", ConnectionString = "" }
             };
         }
 

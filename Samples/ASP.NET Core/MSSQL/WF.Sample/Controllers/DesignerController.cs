@@ -1,6 +1,8 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using OptimaJet.Workflow;
+using OptimaJet.Workflow.Api;
 using OptimaJet.Workflow.Core.Runtime;
+using OptimaJet.Workflow.MSSQL.Models;
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
@@ -20,19 +22,18 @@ namespace WF.Sample.Controllers
     {
         private readonly IEmployeeRepository _employeeRepository;
         private readonly ISchemeActionMappingRepository _schemeActionMappingRepository;
-        private readonly IWorkflowActionProvider _actionProvider;
-        private readonly MultiTenantRuntimeManager _runtimeManager;
-
+        private readonly IWorkflowTenantRegistry _workflowTenantRegistry;
+        private readonly OptimaJet.Workflow.Core.Runtime.WorkflowRuntime _workflowRuntime;
         public DesignerController(
             IEmployeeRepository employeeRepository,
             ISchemeActionMappingRepository schemeActionMappingRepository,
-            IWorkflowActionProvider actionProvider,
-            MultiTenantRuntimeManager runtimeManager)
+            ITenantRepository tenantRepository,
+            IWorkflowTenantRegistry workflowTenantRegistry)
         {
             _employeeRepository = employeeRepository;
             _schemeActionMappingRepository = schemeActionMappingRepository;
-            _actionProvider = actionProvider;
-            _runtimeManager = runtimeManager;
+            _workflowTenantRegistry = workflowTenantRegistry;
+            _workflowRuntime = _workflowTenantRegistry.GetHttpContextWorkflowRuntime();
         }
 
         public async Task<ActionResult> Index(string schemeName)
@@ -120,8 +121,7 @@ namespace WF.Sample.Controllers
                 
             }
 
-            var tenantId = GetCurrentTenantId();
-            var runtime = _runtimeManager.GetRuntimeForTenant(tenantId);
+            var runtime = _workflowRuntime;
 
             (string res, bool hasError) = await runtime.DesignerAPIAsync(pars, filestream);
 

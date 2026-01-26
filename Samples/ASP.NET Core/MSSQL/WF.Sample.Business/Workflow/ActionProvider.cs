@@ -26,12 +26,10 @@ namespace WF.Sample.Business.Workflow
         private readonly Dictionary<string, Func<ProcessInstance, WorkflowRuntime, string, CancellationToken, Task<bool>>> _asyncConditions =
             new Dictionary<string, Func<ProcessInstance, WorkflowRuntime, string, CancellationToken, Task<bool>>>();
 
-        private readonly IDataServiceProvider _dataServiceProvider;
         private readonly Random _random = new Random();
 
-        public ActionProvider(IDataServiceProvider dataServiceProvider)
+        public ActionProvider()
         {
-            _dataServiceProvider = dataServiceProvider;
             //Register your actions in _actions and _asyncActions dictionaries
             _actions.Add("MyAction", MyAction); //sync
             _asyncActions.Add("MyAsyncAction", MyAsyncAction); //async

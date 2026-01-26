@@ -5,9 +5,6 @@
       "type": "WF.Sample.MsSql.SampleContext"
     },
     {
-      "type": "WF.Sample.Business.Workflow.MultiTenantRuntimeManager, WF.Sample.Business"
-    },
-    {
       "type": "WF.Sample.MsSql.Implementation.DocumentRepository",
       "services": [
         {

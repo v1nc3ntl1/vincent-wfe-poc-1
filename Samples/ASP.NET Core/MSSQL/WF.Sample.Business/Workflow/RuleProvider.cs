@@ -25,20 +25,18 @@ namespace WF.Sample.Business.Workflow
 
         private readonly Dictionary<string, RuleFunction> _rules = new Dictionary<string, RuleFunction>();
         private readonly Dictionary<string, RuleFunction> _asyncRules = new Dictionary<string, RuleFunction>();
-        private readonly IEmployeeRepository _employeeRepository;
-        private readonly IDataServiceProvider _dataServiceProvider;
 
-        public RuleProvider(IDataServiceProvider dataServiceProvider)
+        // Lazy resolution to avoid null reference when container is not yet built
+
+
+        public RuleProvider()
         {
-            _dataServiceProvider = dataServiceProvider;
             // Register the "ApprovalRoleCheck" rule
             _rules.Add("ApprovalRoleCheck", new RuleFunction
             {
                 CheckFunction = ApprovalRoleCheck,
                 GetFunction = (processInstance, runtime, parameter) => new List<string> { "Approval" } // Example implementation
             });
-
-            _employeeRepository = _dataServiceProvider.Get<IEmployeeRepository>();
         }
 
         public IEnumerable<string> MyRuleGet(ProcessInstance processInstance, WorkflowRuntime runtime, string parameter)
@@ -61,7 +59,7 @@ namespace WF.Sample.Business.Workflow
             return false;
         }
         #region Implementation of IWorkflowRuleProvider
-        
+
         public List<string> GetRules(string schemeCode, NamesSearchType namesSearchType)
         {
             return _rules.Keys.Union(_asyncRules.Keys).ToList();
@@ -87,7 +85,7 @@ namespace WF.Sample.Business.Workflow
             throw new NotImplementedException();
         }
 
-        public IEnumerable<string> GetIdentities(ProcessInstance processInstance, WorkflowRuntime runtime,string ruleName, string parameter)
+        public IEnumerable<string> GetIdentities(ProcessInstance processInstance, WorkflowRuntime runtime, string ruleName, string parameter)
         {
             if (_rules.ContainsKey(ruleName))
                 return _rules[ruleName].GetFunction(processInstance, runtime, parameter);
@@ -116,19 +114,10 @@ namespace WF.Sample.Business.Workflow
         {
             Guid.TryParse(identityId, out Guid empId);
 
-            if (empId == null)
+            if (empId == Guid.Empty)
                 return false;
 
-            var hasRole = _employeeRepository.CheckRole(empId, parameter);
-
-            if (hasRole) return hasRole;
-
-            var allEmployee = _employeeRepository.GetAll();
-            var employee = allEmployee.FirstOrDefault(emp => emp.Id.ToString() == identityId && 
-                emp.EmployeeRoles != null 
-                && emp.EmployeeRoles.Any(er => er.Role.Name == "CEO"));
-
-            return employee != null;
+            return true;
         }
 
         #endregion

@@ -1,8 +1,10 @@
 ﻿using AutoMapper;
 using Microsoft.AspNetCore.Mvc;
+using OptimaJet.Workflow.Api;
 using OptimaJet.Workflow.Core.Model;
 using OptimaJet.Workflow.Core.Persistence;
 using OptimaJet.Workflow.Core.Runtime;
+using OptimaJet.Workflow.MSSQL.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,18 +29,19 @@ namespace WF.Sample.Controllers
         private readonly ITenantRepository _tenantRepository;
         private readonly IMapper _mapper;
         private int pageSize = 15;
-        private readonly MultiTenantRuntimeManager _runtimeManager;
+        private readonly IWorkflowTenantRegistry _workflowTenantRegistry;
+  
         public DocumentController(IDocumentRepository documentRepository, 
             IEmployeeRepository employeeRepository, 
             IMapper mapper, 
-            MultiTenantRuntimeManager runtimeManager,
-            ITenantRepository tenantRepository)
+            ITenantRepository tenantRepository, 
+            IWorkflowTenantRegistry workflowTenantRegistry)
         {
             _documentRepository = documentRepository;
             _employeeRepository = employeeRepository;
             _mapper = mapper;
-            _runtimeManager = runtimeManager;
             _tenantRepository = tenantRepository;
+            _workflowTenantRegistry = workflowTenantRegistry;
         }
 
         #region Index
@@ -56,8 +59,7 @@ namespace WF.Sample.Controllers
 
         public async Task<ActionResult> Inbox(int page = 1)
         {
-            var tenantId = GetCurrentTenantId();
-            var runtime = _runtimeManager.GetRuntimeForTenant(tenantId);
+            var runtime = _workflowTenantRegistry.GetHttpContextWorkflowRuntime();
 
             var identityId = CurrentUserSettings.GetCurrentUser(HttpContext).ToString();
             
@@ -77,8 +79,7 @@ namespace WF.Sample.Controllers
 
         public async Task<ActionResult> Outbox(int page = 1)
         {
-            var tenantId = GetCurrentTenantId();
-            var runtime = _runtimeManager.GetRuntimeForTenant(tenantId);
+            var runtime = _workflowTenantRegistry.GetHttpContextWorkflowRuntime();
 
             var identityId = CurrentUserSettings.GetCurrentUser(HttpContext).ToString();
             
@@ -260,9 +261,7 @@ namespace WF.Sample.Controllers
             if (ids == null || ids.Length == 0)
                 return Content("Items not selected");
 
-            var tenantId = GetCurrentTenantId();
-            var runtime = _runtimeManager.GetRuntimeForTenant(tenantId);
-
+            var runtime = _workflowTenantRegistry.GetHttpContextWorkflowRuntime();
             try
             {
                 foreach (var id in ids)
@@ -286,8 +285,7 @@ namespace WF.Sample.Controllers
         private async Task<DocumentCommandModel[]> GetCommands(Guid id)
         {
             var result = new List<DocumentCommandModel>();
-            var tenantId = GetCurrentTenantId();
-            var runtime = _runtimeManager.GetRuntimeForTenant(tenantId);
+            var runtime = _workflowTenantRegistry.GetHttpContextWorkflowRuntime();
 
             var commands = await runtime.GetAvailableCommandsAsync(id, CurrentUserSettings.GetCurrentUser(HttpContext).ToString());
             foreach (var workflowCommand in commands)
@@ -300,9 +298,7 @@ namespace WF.Sample.Controllers
 
         private async Task<Dictionary<string, string>> GetStates(Guid id)
         {
-            var tenantId = GetCurrentTenantId();
-            var runtime = _runtimeManager.GetRuntimeForTenant(tenantId);
-
+            var runtime = _workflowTenantRegistry.GetHttpContextWorkflowRuntime();
             var result = new Dictionary<string, string>();
             var states = await runtime.GetAvailableStateToSetAsync(id);
             foreach (var state in states)
@@ -318,8 +314,7 @@ namespace WF.Sample.Controllers
         {
             var currentUser = CurrentUserSettings.GetCurrentUser(HttpContext).ToString();
 
-            var tenantId = GetCurrentTenantId();
-            var runtime = _runtimeManager.GetRuntimeForTenant(tenantId);
+            var runtime = _workflowTenantRegistry.GetHttpContextWorkflowRuntime();
 
             if (commandName.Equals("SetState", StringComparison.InvariantCultureIgnoreCase))
             {
@@ -395,7 +390,7 @@ namespace WF.Sample.Controllers
 
         private async Task CreateWorkflowIfNotExists(Document d, Guid id, string tenantId)
         {
-            var runtime = _runtimeManager.GetRuntimeForTenant(tenantId);
+            var runtime = _workflowTenantRegistry.GetHttpContextWorkflowRuntime();
 
             if (await runtime.IsProcessExistsAsync(id))
                 return;
@@ -403,11 +398,7 @@ namespace WF.Sample.Controllers
 
             var currentUser = CurrentUserSettings.GetCurrentUser(HttpContext).ToString();
 
-            //await runtime.CreateInstanceAsync("SimpleWF", id);
             var createInstanceParameters = new CreateInstanceParams("SimpleWF", id)
-            {
-                //TenantId = tenantId // ✅ built-in tenant support
-            }
             .AddPersistentParameter("RequestorName", d.Name);
 
             await runtime.CreateInstanceAsync(createInstanceParameters);
@@ -505,9 +496,7 @@ namespace WF.Sample.Controllers
         
         private async Task<List<DocumentApprovalHistory>> GetApprovalHistory(Guid id)
         {
-            var tenantId = GetCurrentTenantId();
-            var runtime = _runtimeManager.GetRuntimeForTenant(tenantId);
-
+            var runtime = _workflowTenantRegistry.GetHttpContextWorkflowRuntime();
             var approvalHistory = await runtime.PersistenceProvider
                 .GetApprovalHistoryByProcessIdAsync(id);
             var employees =  _employeeRepository.GetAll();
